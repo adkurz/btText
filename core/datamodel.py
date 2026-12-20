@@ -135,6 +135,7 @@ class DataModel:
             tables = self._get_table_names()
             if not exists or (allow_create and not tables):
                 self.create_tables()
+                self._validate_database_integrity()
             else:
                 missing_tables = {"category", "snippet"} - tables
                 if missing_tables:
@@ -144,8 +145,9 @@ class DataModel:
                         "{missing_tables}",
                         missing_tables=", ".join(sorted(missing_tables)),
                     )
-                self._migrate_database()
-            self._validate_database_integrity()
+                with self._connection:
+                    self._migrate_database()
+                    self._validate_database_integrity()
         except DataModelError:
             if self._connection is not None:
                 self._connection.close()

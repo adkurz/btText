@@ -155,6 +155,17 @@ _FORMATTERS: dict[str, ErrorFormatter] = {
     "database_version_too_new": _format_database_version_too_new,
     "database_migration_unavailable": _format_database_migration_unavailable,
     "database_migration_failed": _format_database_migration_failed,
+    # Translators: The database layout cannot safely be migrated.
+    "database_migration_schema_mismatch": lambda parameters: _(
+        "The database structure does not match its schema version. "
+        "The database was left unchanged."
+    ),
+    # Translators: A backup is required before upgrading a database.
+    # {reason} is the operating system or SQLite error.
+    "database_migration_backup_failed": lambda parameters: _(
+        "The database could not be backed up before migration. "
+        "The database was left unchanged.\n\n{reason}"
+    ).format(**parameters),
     # Translators: Fatal startup error describing category records without names.
     "database_category_name_missing": lambda parameters: _(
         "The database contains categories without a name."

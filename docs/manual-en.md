@@ -304,6 +304,8 @@ Upon startup, btText runs only in the Windows system tray by default; the main w
 
 The most important file is the SQLite database `data.db`. Back it up if necessary while btText is closed. A selected database in another folder is not deleted during uninstallation.
 
+When btText needs to update the structure of an older database, it first saves a backup in the same folder. The backup name includes the original filename, the previous schema version and a random suffix, for example `data.db.v5-ab12cd34.bak`. The backup contains all your snippets. Protect it just as you would the database itself. If btText cannot create the backup or identify the database structure, it leaves the database unchanged.
+
 ### Uninstalling the Installed Version
 
 Uninstall btText via **Windows > Installed Apps** or the uninstallation command in the Start menu. Program files and shortcuts will be removed. Afterwards, the uninstaller optionally offers to delete the `%APPDATA%\btText` folder containing settings and the default database.

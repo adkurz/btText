@@ -304,6 +304,8 @@ Nach dem Start läuft btText standardmäßig nur im Windows-Infobereich; das Hau
 
 Die wichtigste Datei ist die SQLite-Datenbank `data.db`. Sichern Sie sie bei Bedarf, während btText geschlossen ist. Eine ausgewählte Datenbank in einem anderen Ordner wird bei der Deinstallation nicht gelöscht.
 
+Wenn btText die Struktur einer älteren Datenbank aktualisieren muss, erstellt es vorher im selben Ordner eine Sicherungskopie. Der Dateiname enthält den ursprünglichen Namen, die bisherige Schemaversion und eine zufällige Zeichenfolge, zum Beispiel `data.db.v5-ab12cd34.bak`. Die Kopie enthält alle Textbausteine. Bewahren Sie sie so geschützt auf wie die Datenbank selbst. Kann btText die Sicherung nicht erstellen oder die Datenbankstruktur nicht eindeutig zuordnen, bleibt die Datenbank unverändert.
+
 ### Installierte Version deinstallieren
 
 Deinstallieren Sie btText über **Windows > Installierte Apps** oder den Deinstallationsbefehl im Startmenü. Die Programmdateien und Verknüpfungen werden entfernt. Danach bietet der Deinstaller optional an, den Ordner `%APPDATA%\btText` mit Einstellungen und Standarddatenbank zu löschen.

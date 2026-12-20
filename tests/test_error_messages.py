@@ -194,6 +194,7 @@ class ErrorMessagesTestCase(unittest.TestCase):
         for relative_file in (
             "core/app_settings.py",
             "core/datamodel.py",
+            "core/migrations.py",
             "core/hotstrings.py",
             "core/shortcuts.py",
             "core/variables.py",

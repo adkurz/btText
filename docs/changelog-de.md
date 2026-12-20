@@ -4,6 +4,10 @@
 
 - Geändert: Alle Abhängigkeiten wurden aktualisiert.
 
+- Behoben – Beim Öffnen einer aus einem SQL-Dump wiederhergestellten aktuellen btText-Datenbank bleiben die Kategoriehierarchie, Hotstrings und Markdown-Einstellungen auch dann erhalten, wenn die Schemaversion fehlt.
+
+- Geändert – Vor der Aktualisierung einer älteren Datenbank prüft btText deren Struktur und legt im selben Ordner eine Sicherungskopie mit der Endung `.bak` an. Ist die Struktur unklar oder schlägt die Sicherung oder die Aktualisierung fehl, bleibt die Datenbank unverändert.
+
 ## [v1.3.2] 01.11.2026
 
 - Geändert: Tab ist kein Endezeichen für Hotstrings mehr. Tab und Umschalt+Tab werden unverändert an die Zielanwendung weitergegeben und setzen die Kürzelerkennung zurück, damit im nächsten Eingabefeld keine versehentliche Erweiterung erfolgt.

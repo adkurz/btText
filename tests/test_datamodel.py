@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from contextlib import ExitStack, closing
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 
 from core.datamodel import (
@@ -790,6 +790,134 @@ class DataModelTestCase(unittest.TestCase):
         self.assertEqual(results[0].hotstring, ";addr")
 
 
+class MigrationSafetyTestCase(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.database_file = Path(directory) / "data.db"
+        self.events = RecordingEventEmitter()
+        self.model = self.enterContext(closing(DataModel(self.events, self.database_file)))
+
+    def create_legacy_database(self) -> Path:
+        path = self.database_file.with_name("legacy.db")
+        with closing(sqlite3.connect(path)) as connection:
+            connection.executescript(
+                "CREATE TABLE category (id INTEGER PRIMARY KEY, name TEXT UNIQUE);"
+                "CREATE TABLE snippet (id INTEGER PRIMARY KEY, category_id INTEGER, "
+                "name TEXT, content TEXT);"
+                "INSERT INTO category VALUES (1, 'Root');"
+                "INSERT INTO snippet VALUES (2, 1, 'Greeting', 'Hello');"
+            )
+        return path
+
+    def test_backup_captures_wal_before_first_migration_only(self):
+        path = self.create_legacy_database()
+        with closing(sqlite3.connect(path)) as writer:
+            self.assertEqual(writer.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
+            writer.execute("UPDATE snippet SET content = 'Updated'")
+            writer.commit()
+            original = list(writer.iterdump())
+            for _ in range(2):
+                with closing(DataModel(self.events, path, allow_create=False)) as model:
+                    self.assertEqual(model.get_snippet(2).content, "Updated")
+                    self.assertEqual(model._get_database_version(), DataModel.SCHEMA_VERSION)
+        backups = list(path.parent.glob("legacy.db.v0-*.bak"))
+        self.assertEqual(len(backups), 1)
+        with closing(sqlite3.connect(backups[0])) as backup:
+            self.assertEqual(list(backup.iterdump()), original)
+            self.assertEqual(backup.execute("PRAGMA user_version").fetchone()[0], 0)
+            self.assertEqual(backup.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+
+    def test_backup_failure_prevents_any_migration(self):
+        path = self.create_legacy_database()
+        before = path.read_bytes()
+        with patch("core.migrations.tempfile.NamedTemporaryFile", side_effect=OSError("full")):
+            with self.assertRaises(DataModelError) as error:
+                DataModel(self.events, path, allow_create=False)
+        self.assertEqual(error.exception.code, "database_migration_backup_failed")
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_late_migration_error_rolls_back_earlier_rebuilds(self):
+        path = self.create_legacy_database()
+        with closing(sqlite3.connect(path)) as connection:
+            connection.execute("INSERT INTO snippet VALUES (3, 1, 'GREETING', 'Second')")
+            connection.commit()
+        before = path.read_bytes()
+        with self.assertRaises(DataModelError) as error:
+            DataModel(self.events, path, allow_create=False)
+        self.assertEqual(error.exception.code, "database_snippet_names_duplicate_case_insensitive")
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_legacy_rebuild_refuses_unknown_columns_and_dependent_tables(self):
+        path = self.create_legacy_database()
+        for sql in (
+            "CREATE TABLE notes (id INTEGER REFERENCES snippet(id) ON DELETE CASCADE);"
+            "INSERT INTO notes VALUES (2);",
+            "DROP TABLE notes; ALTER TABLE snippet ADD COLUMN extra TEXT DEFAULT 'keep';",
+        ):
+            with self.subTest(sql=sql):
+                with closing(sqlite3.connect(path)) as connection:
+                    connection.executescript(sql)
+                before = path.read_bytes()
+                with self.assertRaises(DataModelError) as error:
+                    DataModel(self.events, path, allow_create=False)
+                self.assertEqual(error.exception.code, "database_migration_schema_mismatch")
+                self.assertEqual(path.read_bytes(), before)
+        self.assertFalse(list(path.parent.glob("*.bak")))
+
+    def test_invalid_dump_is_not_marked_as_current(self):
+        self.model.close()
+        with closing(sqlite3.connect(self.database_file)) as connection:
+            connection.executescript(
+                "PRAGMA user_version = 0;"
+                "PRAGMA foreign_keys = OFF;"
+                "INSERT INTO category VALUES (1, 2, 'First'), (2, 1, 'Second');"
+            )
+        before = self.database_file.read_bytes()
+        with self.assertRaises(DataModelError) as error:
+            DataModel(self.events, self.database_file, allow_create=False)
+        self.assertEqual(error.exception.code, "database_category_cycle")
+        self.assertEqual(self.database_file.read_bytes(), before)
+
+    def test_sql_dump_restores_version_without_rebuilding_current_tables(self):
+        root = self.model.add_category(Category("Root"))
+        child = self.model.add_category(Category("Child", parent_id=root.id))
+        snippet = self.model.add_snippet(
+            Snippet(
+                "Greeting", "**Hello**", child.id, weight=3,
+                hotstring=";hi", markdown_enabled=True,
+            )
+        )
+        restored = self.database_file.with_name("restored.db")
+        dump = "\n".join(self.model._connection.iterdump())
+        with closing(sqlite3.connect(restored)) as connection:
+            connection.executescript(dump)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 0)
+
+        for _ in range(2):
+            with closing(DataModel(self.events, restored, allow_create=False)) as model:
+                self.assertEqual(model._get_database_version(), DataModel.SCHEMA_VERSION)
+                self.assertEqual(model.get_category(child.id), child)
+                self.assertEqual(model.get_snippet(snippet.id), snippet)
+                self.assertEqual("\n".join(model._connection.iterdump()), dump)
+        self.assertFalse(list(restored.parent.glob("*.bak")))
+
+    def test_inconsistent_migration_sources_are_rejected_without_writes(self):
+        for version in range(DataModel.SCHEMA_VERSION):
+            with self.subTest(version=version):
+                path = self.database_file.with_name(f"mismatch-{version}.db")
+                with closing(sqlite3.connect(path)) as connection:
+                    self.model._connection.backup(connection)
+                    if version == 0:
+                        connection.execute("DROP INDEX snippet_hotstring_unique")
+                    connection.execute(f"PRAGMA user_version = {version}")
+                before = path.read_bytes()
+                with self.assertRaises(DataModelError) as error:
+                    with closing(DataModel(self.events, path, allow_create=False)):
+                        self.fail("An inconsistent schema was accepted")
+                self.assertEqual(error.exception.code, "database_migration_schema_mismatch")
+                self.assertEqual(path.read_bytes(), before)
+
+
 class DatabaseMigrationTestCase(unittest.TestCase):
     def test_empty_database_file_is_initialized(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -1203,6 +1331,8 @@ class DatabaseMigrationTestCase(unittest.TestCase):
                 "WHERE hotstring IS NOT NULL"
             )
             model._connection.execute("PRAGMA user_version = 4")
+            model._connection.execute("ALTER TABLE snippet DROP COLUMN markdown_enabled")
+            model._connection.commit()
             model.close()
 
             migrated = DataModel(RecordingEventEmitter(), database_file)

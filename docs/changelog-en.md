@@ -4,6 +4,10 @@
 
 - Changed: All dependencies have been updated.
 
+- Fixed – Opening a current btText database restored from an SQL dump now preserves the category hierarchy, hotstrings and Markdown settings even when the schema version is missing.
+
+- Changed – Before upgrading an older database, btText checks its structure and saves a `.bak` backup in the same folder. If btText cannot identify the structure or if the backup or upgrade fails, the database remains unchanged.
+
 ## [v1.3.2] 2026-11-01
 
 - Changed: Tab no longer acts as a hotstring boundary. Tab and Shift+Tab pass through unchanged and reset abbreviation matching, preventing accidental expansion in the next input field.

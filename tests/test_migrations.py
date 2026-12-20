@@ -27,6 +27,12 @@ class MigrationTestCase(unittest.TestCase):
         self.assertEqual(raised.exception.code, "database_migration_unavailable")
 
     def test_migration_must_advance_exactly_one_version(self):
+        self.connection.execute("CREATE TABLE category (id INTEGER PRIMARY KEY, name TEXT)")
+        self.connection.execute(
+            "CREATE TABLE snippet (id INTEGER PRIMARY KEY, category_id INTEGER, "
+            "name TEXT, content TEXT)"
+        )
+
         def migration_without_version_change(connection):
             pass
 
