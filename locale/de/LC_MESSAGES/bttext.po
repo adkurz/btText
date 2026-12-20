@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: btText 1.0\n"
 "Report-Msgid-Bugs-To: adkurz@bltech.de\n"
-"POT-Creation-Date: 2026-12-20 16:25+0100\n"
+"POT-Creation-Date: 2026-12-20 16:45+0100\n"
 "PO-Revision-Date: 2026-07-24 15:38+0200\n"
 "Last-Translator: Adrian Kurz <adkurz@bltech.de>\n"
 "Language: de\n"
@@ -213,20 +213,59 @@ msgstr "Die Fremdschlüsselunterstützung von SQLite konnte nicht aktiviert werd
 msgid "The database contains records with invalid relationships."
 msgstr "Die Datenbank enthält Datensätze mit ungültigen Beziehungen."
 
+#. Translators: {table} is the technical name of a database table.
+#: core/error_messages.py:160
+#, python-brace-format
+msgid "The database could not be opened. The table {table} requires an automatically generated integer primary key named id."
+msgstr "Die Datenbank konnte nicht geöffnet werden. Die Tabelle {table} benötigt einen automatisch erzeugten ganzzahligen Primärschlüssel mit dem Namen id."
+
+#. Translators: {column} is a table.column name. Keep category.id unchanged.
+#: core/error_messages.py:165
+#, python-brace-format
+msgid "The database could not be opened. The foreign key from {column} to category.id is missing or does not enforce cascading deletion."
+msgstr "Die Datenbank konnte nicht geöffnet werden. Der Fremdschlüssel von {column} auf category.id fehlt oder stellt nicht sicher, dass beim Löschen einer Kategorie auch die zugehörigen Datensätze gelöscht werden."
+
+#. Translators: A required uniqueness rule for category names is missing.
+#: core/error_messages.py:170
+msgid "The database does not enforce unique category names at each level regardless of letter case."
+msgstr "Die Datenbank stellt nicht sicher, dass Kategorienamen auf derselben Ebene unabhängig von der Groß- und Kleinschreibung eindeutig sind."
+
+#. Translators: A required uniqueness rule for snippet names is missing.
+#: core/error_messages.py:175
+msgid "The database does not enforce unique snippet names in each category regardless of letter case."
+msgstr "Die Datenbank stellt nicht sicher, dass die Namen der Textbausteine innerhalb einer Kategorie unabhängig von der Groß- und Kleinschreibung eindeutig sind."
+
+#. Translators: The database must distinguish uppercase and lowercase
+#. hotstrings.
+#: core/error_messages.py:180
+msgid "The database does not enforce case-sensitive uniqueness for hotstrings."
+msgstr "Die Datenbank stellt nicht sicher, dass Hotstrings unter Berücksichtigung der Groß- und Kleinschreibung eindeutig sind."
+
+#. Translators: A stored Markdown flag has a value other than zero or one.
+#: core/error_messages.py:184
+msgid "The database contains a snippet with an invalid Markdown setting."
+msgstr "Die Datenbank enthält einen Textbaustein mit einer ungültigen Markdown-Einstellung."
+
+#. Translators: {maximum} is the maximum permitted number of characters.
+#: core/error_messages.py:188
+#, python-brace-format
+msgid "The database contains an invalid hotstring. Hotstrings must contain 1 to {maximum} characters and cannot contain whitespace or null characters."
+msgstr "Die Datenbank enthält einen ungültigen Hotstring. Hotstrings müssen zwischen 1 und {maximum} Zeichen lang sein und dürfen weder Leerraumzeichen noch Nullzeichen enthalten."
+
 #. Translators: Fatal startup error when category parent relationships form
 #. a loop instead of a valid tree.
-#: core/error_messages.py:161
+#: core/error_messages.py:194
 msgid "The database contains a cycle in the category hierarchy."
 msgstr "Die Datenbank enthält einen Zyklus in der Kategoriehierarchie."
 
 #. Translators: The database layout cannot safely be migrated.
-#: core/error_messages.py:170
+#: core/error_messages.py:203
 msgid "The database structure does not match its schema version. The database was left unchanged."
 msgstr "Die Struktur der Datenbank passt nicht zur angegebenen Schemaversion. Die Datenbank wurde nicht verändert."
 
 #. Translators: A backup is required before upgrading a database.
 #. {reason} is the operating system or SQLite error.
-#: core/error_messages.py:176
+#: core/error_messages.py:209
 #, python-brace-format
 msgid ""
 "The database could not be backed up before migration. The database was left unchanged.\n"
@@ -238,271 +277,276 @@ msgstr ""
 "{reason}"
 
 #. Translators: Fatal startup error describing category records without names.
-#: core/error_messages.py:181
+#: core/error_messages.py:214
 msgid "The database contains categories without a name."
 msgstr "Die Datenbank enthält Kategorien ohne Namen."
 
 #. Translators: Fatal migration error for category names that are empty or
 #. consist only of spaces.
-#: core/error_messages.py:186
+#: core/error_messages.py:219
 msgid "The database contains categories with an empty name."
 msgstr "Die Datenbank enthält Kategorien mit einem leeren Namen."
 
 #. Translators: Fatal migration error when a category refers to itself as
 #. its parent.
-#: core/error_messages.py:191
+#: core/error_messages.py:224
 msgid "The database contains a category that is its own parent."
 msgstr "Die Datenbank enthält eine Kategorie, die sich selbst als übergeordnete Kategorie verwendet."
 
 #. Translators: Fatal migration error for snippet names that are empty or
 #. consist only of spaces.
-#: core/error_messages.py:196
+#: core/error_messages.py:229
 msgid "The database contains snippets with an empty name."
 msgstr "Die Datenbank enthält Textbausteine mit einem leeren Namen."
 
 #. Translators: Fatal migration error for snippets whose reusable text is
 #. empty.
-#: core/error_messages.py:201
+#: core/error_messages.py:234
 msgid "The database contains snippets with empty content."
 msgstr "Die Datenbank enthält Textbausteine mit leerem Inhalt."
 
 #. Translators: Fatal startup error for snippet records whose numeric
 #. search-ranking weight is outside the supported range.
-#: core/error_messages.py:206
+#: core/error_messages.py:239
 msgid "The database contains snippets with an invalid weight."
 msgstr "Die Datenbank enthält Textbausteine mit einer ungültigen Gewichtung."
 
 #. Translators: Fatal startup error for duplicate snippet names in one
 #. category.
-#: core/error_messages.py:210
+#: core/error_messages.py:243
 msgid "The database contains duplicate snippet names in a category."
 msgstr "Die Datenbank enthält doppelte Textbausteinnamen innerhalb einer Kategorie."
 
 #. Translators: Fatal migration error when two snippets in one category have
 #. names that differ only in uppercase or lowercase letters.
-#: core/error_messages.py:215
+#: core/error_messages.py:248
 msgid "The database contains snippet names that differ only in letter case within the same category."
 msgstr "Die Datenbank enthält Textbausteinnamen, die sich innerhalb derselben Kategorie nur durch Groß- und Kleinschreibung unterscheiden."
 
 #. Translators: Fatal startup error for snippets without an existing category.
-#: core/error_messages.py:220
+#: core/error_messages.py:253
 msgid "The database contains snippets without a category."
 msgstr "Die Datenbank enthält Textbausteine ohne Kategorie."
 
 #. Translators: Validation error when a sibling category already uses this
 #. name.
-#: core/error_messages.py:226
+#: core/error_messages.py:259
 msgid "A category with this name already exists at this level."
 msgstr "Auf dieser Ebene ist bereits eine Kategorie mit diesem Namen vorhanden."
 
 #. Translators: Internal error for an unsaved category without a database ID.
-#: core/error_messages.py:230
+#: core/error_messages.py:263
 msgid "The category has no ID."
 msgstr "Die Kategorie hat keine ID."
 
 #. Translators: Error when the intended parent category was deleted meanwhile.
-#: core/error_messages.py:234
+#: core/error_messages.py:267
 msgid "The parent category no longer exists."
 msgstr "Die übergeordnete Kategorie ist nicht mehr vorhanden."
 
 #. Translators: Validation error preventing a category being its own parent.
-#: core/error_messages.py:238
+#: core/error_messages.py:271
 msgid "A category cannot be its own parent."
 msgstr "Eine Kategorie kann nicht ihre eigene übergeordnete Kategorie sein."
 
 #. Translators: Validation error preventing a move into the category's subtree.
-#: core/error_messages.py:242
+#: core/error_messages.py:275
 msgid "A category cannot be moved below one of its descendants."
 msgstr "Eine Kategorie kann nicht unter eine ihrer Unterkategorien verschoben werden."
 
 #. Translators: Validation error preventing recursive copying into the same
 #. category subtree.
-#: core/error_messages.py:247
+#: core/error_messages.py:280
 msgid "A category cannot be copied into itself or one of its descendants."
 msgstr "Eine Kategorie kann nicht in sich selbst oder eine ihrer Unterkategorien kopiert werden."
 
 #. Translators: Validation error for an empty category or snippet name.
-#: core/error_messages.py:251
+#: core/error_messages.py:284
 msgid "The name must not be empty."
 msgstr "Der Name darf nicht leer sein."
 
 #. Translators: Validation error when a snippet has no insertion text.
-#: core/error_messages.py:255
+#: core/error_messages.py:288
 msgid "The content must not be empty."
 msgstr "Der Inhalt darf nicht leer sein."
 
 #. Translators: Error when the snippet's selected category was deleted
 #. meanwhile.
-#: core/error_messages.py:259
+#: core/error_messages.py:292
 msgid "The selected category no longer exists."
 msgstr "Die ausgewählte Kategorie ist nicht mehr vorhanden."
 
 #. Translators: Validation error when a snippet name is already used in the
 #. same category.
-#: core/error_messages.py:264
+#: core/error_messages.py:297
 msgid "A snippet with this name already exists in this category."
 msgstr "In dieser Kategorie ist bereits ein Textbaustein mit diesem Namen vorhanden."
 
 #. Translators: Validation error for a snippet search-ranking weight outside
 #. the allowed choices.
-#: core/error_messages.py:269
+#: core/error_messages.py:302
 msgid "The selected weight is not allowed."
 msgstr "Die ausgewählte Gewichtung ist nicht zulässig."
 
 #. Translators: Validation error when a hotstring contains a space, tab, or
 #. another whitespace character.
-#: core/error_messages.py:274
+#: core/error_messages.py:307
 msgid "The hotstring must not contain whitespace."
 msgstr "Der Hotstring darf keine Leerraumzeichen enthalten."
 
+#. Translators: A null character cannot be used in a hotstring.
+#: core/error_messages.py:311
+msgid "The hotstring must not contain a null character."
+msgstr "Der Hotstring darf kein Nullzeichen enthalten."
+
 #. Translators: Validation error for a hotstring exceeding the supported
 #. length. {maximum} is the maximum number of characters.
-#: core/error_messages.py:279
+#: core/error_messages.py:316
 #, python-brace-format
 msgid "The hotstring must not exceed {maximum} characters."
 msgstr "Der Hotstring darf höchstens {maximum} Zeichen lang sein."
 
 #. Translators: Validation error when another snippet already uses the same
 #. global hotstring.
-#: core/error_messages.py:284
+#: core/error_messages.py:321
 msgid "This hotstring is already assigned to another snippet."
 msgstr "Dieser Hotstring ist bereits einem anderen Textbaustein zugeordnet."
 
 #. Translators: Internal error for an unsaved snippet without a database ID.
-#: core/error_messages.py:288
+#: core/error_messages.py:325
 msgid "The snippet has no ID."
 msgstr "Der Textbaustein hat keine ID."
 
 #. Translators: Error when braces or another part of a snippet variable are
 #. malformed. {position} is a zero-based character position in the snippet.
-#: core/error_messages.py:293
+#: core/error_messages.py:330
 #, python-brace-format
 msgid "The snippet contains invalid variable syntax at position {position}."
 msgstr "Der Textbaustein enthält an Position {position} eine ungültige Variablensyntax."
 
 #. Translators: Error when a snippet variable has an invalid technical name.
 #. {position} is a zero-based character position in the snippet.
-#: core/error_messages.py:298
+#: core/error_messages.py:335
 #, python-brace-format
 msgid "The snippet contains an invalid variable name at position {position}."
 msgstr "Der Textbaustein enthält an Position {position} einen ungültigen Variablennamen."
 
 #. Translators: Error when a snippet refers to a variable that btText does not
 #. provide. {name} is the language-independent technical variable name.
-#: core/error_messages.py:303
+#: core/error_messages.py:340
 #, python-brace-format
 msgid "The variable '{name}' is not available."
 msgstr "Die Variable '{name}' ist nicht verfügbar."
 
 #. Translators: Error when a known snippet variable fails while resolving.
 #. {name} is the language-independent technical variable name.
-#: core/error_messages.py:308
+#: core/error_messages.py:345
 #, python-brace-format
 msgid "The variable '{name}' could not be resolved."
 msgstr "Die Variable '{name}' konnte nicht aufgelöst werden."
 
 #. Translators: Error when a variable receives more format arguments than it
 #. supports. {name} is the language-independent technical variable name.
-#: core/error_messages.py:313
+#: core/error_messages.py:350
 #, python-brace-format
 msgid "The variable '{name}' accepts at most one format."
 msgstr "Die Variable '{name}' akzeptiert höchstens ein Format."
 
 #. Translators: Error when a context variable receives an argument although
 #. it supports only its parameterless form. {name} is its technical name.
-#: core/error_messages.py:318
+#: core/error_messages.py:355
 #, python-brace-format
 msgid "The variable '{name}' does not accept arguments."
 msgstr "Die Variable '{name}' akzeptiert keine Argumente."
 
 #. Translators: Error for an unsupported date or time variable format.
 #. {format} and {name} are language-independent technical identifiers.
-#: core/error_messages.py:323
+#: core/error_messages.py:360
 #, python-brace-format
 msgid "The format '{format}' is not supported for the variable '{name}'."
 msgstr "Das Format '{format}' wird für die Variable '{name}' nicht unterstützt."
 
 #. Translators: Error when a contextual variable is previewed or resolved
 #. where its source is unavailable. {name} is its technical name.
-#: core/error_messages.py:328
+#: core/error_messages.py:365
 #, python-brace-format
 msgid "The context required by the variable '{name}' is not available."
 msgstr "Der für die Variable '{name}' benötigte Kontext ist nicht verfügbar."
 
 #. Translators: Error when {{app}} cannot identify the target executable.
-#: core/error_messages.py:332
+#: core/error_messages.py:369
 msgid "The target application could not be identified."
 msgstr "Die Zielanwendung konnte nicht identifiziert werden."
 
 #. Translators: Validation error for {{input:Label}}. The technical variable
 #. name remains English in every user-interface language.
-#: core/error_messages.py:337
+#: core/error_messages.py:374
 msgid "The variable 'input' requires exactly one non-empty label."
 msgstr "Die Variable 'input' benötigt genau eine nicht leere Beschriftung."
 
 #. Translators: Validation error when a snippet contains {{cursor}} more
 #. than once. The technical variable name remains English.
-#: core/error_messages.py:342
+#: core/error_messages.py:379
 #, python-brace-format
 msgid "The variable '{name}' may occur only once in a snippet."
 msgstr "Die Variable '{name}' darf in einem Textbaustein nur einmal vorkommen."
 
 #. Translators: Validation error when {{cursor}} is combined with Markdown.
 #. The technical variable name remains English in every interface language.
-#: core/error_messages.py:347
+#: core/error_messages.py:384
 msgid "The variable 'cursor' cannot be used when Markdown formatting is enabled. Disable Markdown formatting or remove the variable."
 msgstr "Die Variable 'cursor' kann bei aktivierter Markdown-Formatierung nicht verwendet werden. Deaktivieren Sie die Markdown-Formatierung oder entfernen Sie die Variable."
 
 #. Translators: Formatting failed after resolving the snippet's variables.
-#: core/error_messages.py:352
+#: core/error_messages.py:389
 msgid "btText could not format this snippet as Markdown. Check the content or disable Markdown formatting."
 msgstr "Die Markdown-Formatierung dieses Textbausteins konnte nicht verarbeitet werden. Überprüfen Sie den Inhalt oder deaktivieren Sie die Markdown-Formatierung."
 
 #. Translators: Validation error when a global shortcut contains an
 #. unsupported keyboard key.
-#: core/error_messages.py:358
+#: core/error_messages.py:395
 msgid "The shortcut contains an unsupported key."
 msgstr "Die Tastenkombination enthält eine nicht unterstützte Taste."
 
 #. Translators: Validation error when a global shortcut has no Ctrl, Shift,
 #. Alt, or Windows modifier.
-#: core/error_messages.py:363
+#: core/error_messages.py:400
 msgid "The shortcut requires at least one modifier."
 msgstr "Die Tastenkombination muss mindestens eine Sondertaste enthalten."
 
 #. Translators: Validation error when a shortcut from settings cannot be
 #. parsed.
-#: core/error_messages.py:367
+#: core/error_messages.py:404
 msgid "The shortcut has an invalid format."
 msgstr "Die Tastenkombination hat ein ungültiges Format."
 
 #. Translators: Validation error when a shortcut repeats the same modifier.
-#: core/error_messages.py:371
+#: core/error_messages.py:408
 msgid "The shortcut contains a duplicate modifier."
 msgstr "Die Tastenkombination enthält eine Sondertaste mehrfach."
 
 #. Translators: Validation error when a shortcut has zero or multiple main
 #. keys.
-#: core/error_messages.py:375
+#: core/error_messages.py:412
 msgid "The shortcut must contain exactly one key."
 msgstr "Die Tastenkombination muss genau eine Haupttaste enthalten."
 
 #. Translators: Validation error when a key cannot be used for a global
 #. shortcut.
-#: core/error_messages.py:379
+#: core/error_messages.py:416
 msgid "This key cannot be used as a shortcut."
 msgstr "Diese Taste kann nicht für eine Tastenkombination verwendet werden."
 
 #. Translators: Settings error when the selected UI language has no installed
 #. gettext catalog.
-#: core/error_messages.py:384
+#: core/error_messages.py:421
 msgid "No translation catalog is available for the selected language."
 msgstr "Für die ausgewählte Sprache ist kein Übersetzungskatalog verfügbar."
 
 #. Translators: Startup warning after a damaged translation catalog forced
 #. btText to continue in English. {language} is a locale code such as de;
 #. {reason} is a technical catalog-loading error.
-#: core/error_messages.py:390
+#: core/error_messages.py:427
 #, python-brace-format
 msgid ""
 "The translation catalog for {language} could not be loaded. btText will continue in English.\n"
@@ -514,13 +558,13 @@ msgstr ""
 "{reason}"
 
 #. Translators: Settings error when the saved UI language code is malformed.
-#: core/error_messages.py:398
+#: core/error_messages.py:435
 msgid "The language setting has an invalid format."
 msgstr "Die Spracheinstellung hat ein ungültiges Format."
 
 #. Translators: Safe fallback when no specific localized application-error
 #. message is available.
-#: core/error_messages.py:413
+#: core/error_messages.py:450
 msgid "An unexpected application error occurred."
 msgstr "Es ist ein unerwarteter Anwendungsfehler aufgetreten."
 

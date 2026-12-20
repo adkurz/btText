@@ -11,6 +11,7 @@ from core.database_schema import (
     SCHEMA_VERSION,
     create_category_indexes,
     create_snippet_indexes,
+    validate_current_schema,
 )
 from core.model_errors import DataModelError
 
@@ -18,13 +19,18 @@ from core.model_errors import DataModelError
 Migration = Callable[[sqlite3.Connection], None]
 
 
-def _columns(connection: sqlite3.Connection, table: str) -> set[str]:
+def _columns(
+    connection: sqlite3.Connection, table: str, *, current_dump: bool = False,
+) -> set[str]:
     """Recognize ordinary columns with the expected types and integer key."""
     columns = set()
     for name, declared_type, pk, hidden in connection.execute(
         "SELECT name, type, pk, hidden FROM pragma_table_xinfo(?)", (table,)
     ):
         name = name.lower()
+        if current_dump and name not in CURRENT_TABLE_COLUMNS[table]:
+            # Restoring the version does not rebuild tables or drop extra columns.
+            continue
         expected = "TEXT" if name in {"name", "content", "hotstring"} else "INTEGER"
         if hidden or declared_type.upper() != expected or pk != int(name == "id"):
             return set()
@@ -34,30 +40,13 @@ def _columns(connection: sqlite3.Connection, table: str) -> set[str]:
 
 def _matches_current_dump(connection: sqlite3.Connection) -> bool:
     """Recognize both new and upgraded databases restored without user_version."""
-    required_indexes = {
-        "category": {"category_root_name_unique", "category_child_name_unique"},
-        "snippet": {"snippet_category_name_unique", "snippet_hotstring_unique"},
-    }
     for table, columns in CURRENT_TABLE_COLUMNS.items():
-        if _columns(connection, table) != columns:
+        if _columns(connection, table, current_dump=True) != columns:
             return False
-        foreign_keys = {
-            tuple(row) for row in connection.execute(
-                'SELECT "from", "table", "to", on_delete FROM pragma_foreign_key_list(?)',
-                (table,),
-            )
-        }
-        source = "parent_id" if table == "category" else "category_id"
-        if foreign_keys != {(source, "category", "id", "CASCADE")}:
-            return False
-
-        indexes = {
-            row[0] for row in connection.execute(
-                'SELECT name FROM pragma_index_list(?) WHERE "unique" = 1', (table,)
-            )
-        }
-        if not required_indexes[table] <= indexes:
-            return False
+    try:
+        validate_current_schema(connection)
+    except DataModelError:
+        return False
     return True
 
 

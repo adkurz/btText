@@ -9,7 +9,7 @@ from pathlib import Path
 from core.database_schema import (
     SCHEMA_VERSION as DATABASE_SCHEMA_VERSION,
     create_current_schema,
-    get_missing_current_columns,
+    validate_current_schema,
 )
 from core.events import EventEmitter
 from core.hotstrings import MAX_HOTSTRING_LENGTH
@@ -20,6 +20,14 @@ from core.model_errors import (
     SnippetValidationError,
 )
 from core.migrations import get_database_version, migrate_database
+
+
+# Match str.strip() and str.isspace() in SQLite, including Unicode whitespace.
+_WHITESPACE = (
+    "\t\n\v\f\r\x1c\x1d\x1e\x1f \x85\xa0\u1680"
+    "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+    "\u2028\u2029\u202f\u205f\u3000"
+)
 
 
 def _translate_sqlite_errors(method):
@@ -176,16 +184,8 @@ class DataModel:
         return get_database_version(self._connection)
 
     def _validate_database_integrity(self) -> None:
-        """Reject missing columns, broken foreign keys, and category cycles."""
-        missing_columns = get_missing_current_columns(self._connection)
-        if missing_columns:
-            raise DataModelError(
-                "database_columns_missing",
-                "The database schema is incomplete. Missing column(s): "
-                "{missing_columns}.",
-                missing_columns=", ".join(missing_columns),
-            )
-
+        """Check structure and stored values before committing any migration."""
+        validate_current_schema(self._connection)
         foreign_key_violation = self._connection.execute(
             "PRAGMA foreign_key_check"
         ).fetchone()
@@ -195,22 +195,88 @@ class DataModel:
                 "The database contains records with invalid relationships",
             )
 
-        category_cycle = self._connection.execute(
-            "WITH RECURSIVE ancestors(start_id, ancestor_id) AS ("
-            "SELECT id, parent_id FROM category WHERE parent_id IS NOT NULL "
-            "UNION "
-            "SELECT ancestors.start_id, category.parent_id "
-            "FROM ancestors JOIN category "
-            "ON category.id = ancestors.ancestor_id "
-            "WHERE category.parent_id IS NOT NULL"
-            ") SELECT 1 FROM ancestors "
-            "WHERE start_id = ancestor_id LIMIT 1"
-        ).fetchone()
-        if category_cycle is not None:
+        if self._connection.execute(
+            "SELECT 1 FROM category WHERE typeof(name) <> 'text' "
+            "OR trim(name, ?) = '' LIMIT 1", (_WHITESPACE,)
+        ).fetchone():
+            raise DataModelError(
+                "database_category_name_empty",
+                "The database contains categories with an empty name",
+            )
+
+        # With valid parents, each category is either reachable from one root
+        # or belongs to a branch containing a cycle. Visit each node at most once.
+        if self._connection.execute(
+            "WITH RECURSIVE tree(id) AS ("
+            "SELECT id FROM category WHERE parent_id IS NULL "
+            "UNION ALL SELECT c.id FROM category c JOIN tree ON c.parent_id = tree.id"
+            ") SELECT 1 WHERE (SELECT count(*) FROM tree) <> (SELECT count(*) FROM category)"
+        ).fetchone():
             raise DataModelError(
                 "database_category_cycle",
                 "The database contains a cycle in the category hierarchy",
             )
+        self._validate_stored_snippets()
+
+    def _validate_stored_snippets(self) -> None:
+        """Find the first invalid field in one scan without loading snippet bodies."""
+        invalid = self._connection.execute(
+            """
+            WITH checks(problem) AS (
+              SELECT CASE
+                WHEN category_id IS NULL THEN 'category_id'
+                WHEN typeof(name) <> 'text' OR trim(name, :spaces) = '' THEN 'name'
+                WHEN typeof(content) <> 'text' OR content = '' THEN 'content'
+                WHEN typeof(weight) <> 'integer' OR weight NOT IN (1, 2, 3) THEN 'weight'
+                WHEN typeof(markdown_enabled) <> 'integer' OR markdown_enabled NOT IN (0, 1)
+                    THEN 'markdown_enabled'
+                WHEN hotstring IS NOT NULL AND (
+                    typeof(hotstring) <> 'text' OR length(hotstring) NOT BETWEEN 1 AND :maximum
+                    OR hotstring GLOB :whitespace OR instr(hotstring, char(0)) > 0
+                ) THEN 'hotstring'
+              END FROM snippet
+            )
+            SELECT problem FROM checks WHERE problem IS NOT NULL LIMIT 1
+            """,
+            {
+                "spaces": _WHITESPACE,
+                "maximum": MAX_HOTSTRING_LENGTH,
+                "whitespace": f"*[{_WHITESPACE}]*",
+            },
+        ).fetchone()
+        if invalid is None:
+            return
+        field = invalid[0]
+        if field == "category_id":
+            raise DataModelError(
+                "database_snippet_category_missing",
+                "The database contains snippets without a category",
+            )
+        if field == "name":
+            raise DataModelError(
+                "database_snippet_name_empty",
+                "The database contains snippets with an empty name",
+            )
+        if field == "content":
+            raise DataModelError(
+                "database_snippet_content_empty",
+                "The database contains snippets with empty content",
+            )
+        if field == "weight":
+            raise DataModelError(
+                "database_snippet_weight_invalid",
+                "The database contains snippets with an invalid weight",
+            )
+        if field == "markdown_enabled":
+            raise DataModelError(
+                "database_snippet_markdown_invalid",
+                "The database contains an invalid Markdown setting.",
+            )
+        raise DataModelError(
+            "database_hotstring_invalid",
+            "The database contains an invalid hotstring (maximum {maximum} characters).",
+            maximum=MAX_HOTSTRING_LENGTH,
+        )
 
     @_translate_sqlite_errors
     def get_category(self, id: int) -> Category:
@@ -725,6 +791,11 @@ class DataModel:
                 raise SnippetValidationError(
                     "snippet_hotstring_whitespace",
                     "The hotstring must not contain whitespace",
+                )
+            elif "\0" in snippet.hotstring:
+                raise SnippetValidationError(
+                    "snippet_hotstring_null",
+                    "The hotstring must not contain a null character.",
                 )
             existing_id = self.hotstring_exist(snippet.hotstring)
             if existing_id is not None and existing_id != snippet.id:

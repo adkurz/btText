@@ -194,6 +194,7 @@ class ErrorMessagesTestCase(unittest.TestCase):
         project_root = Path(__file__).resolve().parents[1]
         for relative_file in (
             "core/app_settings.py",
+            "core/database_schema.py",
             "core/datamodel.py",
             "core/migrations.py",
             "core/hotstrings.py",

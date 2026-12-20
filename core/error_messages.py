@@ -155,6 +155,39 @@ _FORMATTERS: dict[str, ErrorFormatter] = {
     "database_foreign_key_violation": lambda parameters: _(
         "The database contains records with invalid relationships."
     ),
+    # Translators: {table} is the technical name of a database table.
+    "database_primary_key_invalid": lambda parameters: _(
+        "The database could not be opened. The table {table} requires an "
+        "automatically generated integer primary key named id."
+    ).format(**parameters),
+    # Translators: {column} is a table.column name. Keep category.id unchanged.
+    "database_foreign_key_invalid": lambda parameters: _(
+        "The database could not be opened. The foreign key from {column} to "
+        "category.id is missing or does not enforce cascading deletion."
+    ).format(**parameters),
+    # Translators: A required uniqueness rule for category names is missing.
+    "database_category_names_not_unique": lambda parameters: _(
+        "The database does not enforce unique category names at each level "
+        "regardless of letter case."
+    ),
+    # Translators: A required uniqueness rule for snippet names is missing.
+    "database_snippet_names_not_unique": lambda parameters: _(
+        "The database does not enforce unique snippet names in each category "
+        "regardless of letter case."
+    ),
+    # Translators: The database must distinguish uppercase and lowercase hotstrings.
+    "database_hotstring_index_invalid": lambda parameters: _(
+        "The database does not enforce case-sensitive uniqueness for hotstrings."
+    ),
+    # Translators: A stored Markdown flag has a value other than zero or one.
+    "database_snippet_markdown_invalid": lambda parameters: _(
+        "The database contains a snippet with an invalid Markdown setting."
+    ),
+    # Translators: {maximum} is the maximum permitted number of characters.
+    "database_hotstring_invalid": lambda parameters: _(
+        "The database contains an invalid hotstring. Hotstrings must contain "
+        "1 to {maximum} characters and cannot contain whitespace or null characters."
+    ).format(**parameters),
     # Translators: Fatal startup error when category parent relationships form
     # a loop instead of a valid tree.
     "database_category_cycle": lambda parameters: _(
@@ -272,6 +305,10 @@ _FORMATTERS: dict[str, ErrorFormatter] = {
     # another whitespace character.
     "snippet_hotstring_whitespace": lambda parameters: _(
         "The hotstring must not contain whitespace."
+    ),
+    # Translators: A null character cannot be used in a hotstring.
+    "snippet_hotstring_null": lambda parameters: _(
+        "The hotstring must not contain a null character."
     ),
     # Translators: Validation error for a hotstring exceeding the supported
     # length. {maximum} is the maximum number of characters.
