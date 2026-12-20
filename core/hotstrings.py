@@ -35,7 +35,7 @@ class HotstringMatcher(Generic[Payload]):
         self._hotstrings = {
             trigger: payload
             for trigger, payload in hotstrings.items()
-            if trigger
+            if trigger and len(trigger) <= MAX_HOTSTRING_LENGTH
         }
         self._prefixes = {
             trigger[:length]

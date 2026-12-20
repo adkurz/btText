@@ -151,7 +151,7 @@ class DatabaseIntegrityTestCase(unittest.TestCase):
             ("snippet", "hotstring", "a\u2003b", "database_hotstring_invalid"),
             ("snippet", "hotstring", "a\0b", "database_hotstring_invalid"),
             ("snippet", "hotstring", b"bytes", "database_hotstring_invalid"),
-            ("snippet", "hotstring", "x" * (MAX_HOTSTRING_LENGTH + 1),
+            ("snippet", "hotstring", "x" * MAX_HOTSTRING_LENGTH + " y",
              "database_hotstring_invalid"),
         ):
             with self.subTest(table=table, field=field, value=value):
@@ -166,6 +166,43 @@ class DatabaseIntegrityTestCase(unittest.TestCase):
                     connection.execute(f"UPDATE {table} SET {field} = ?", (value,))
                     connection.commit()
                 self.assert_rejected(path, code)
+
+    def test_overlong_stored_hotstring_is_skipped_without_losing_the_snippet(self):
+        path = self.create_database()
+        overlong = "ü" * (MAX_HOTSTRING_LENGTH + 1)
+        with closing(sqlite3.connect(path)) as connection:
+            connection.execute("INSERT INTO category (name) VALUES ('Root')")
+            connection.executemany(
+                "INSERT INTO snippet (category_id, name, content, hotstring) "
+                "VALUES (1, ?, ?, ?)",
+                [
+                    ("Private name", "Private body", overlong),
+                    ("Valid", "Body", "a" * MAX_HOTSTRING_LENGTH),
+                ],
+            )
+            connection.commit()
+
+        original = path.read_bytes()
+        with self.assertLogs("bttext.datamodel", level="WARNING") as logs:
+            with closing(DataModel(EventEmitter(), path, allow_create=False)) as model:
+                self.assertEqual(model.get_hotstring_snippets(), (model.get_snippet(2),))
+                self.assertEqual(model.get_snippet(1).content, "Private body")
+                self.assertEqual(model.get_snippet(1).hotstring, overlong)
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(len(logs.records), 1)
+        message = logs.records[0].getMessage()
+        self.assertIn(str(MAX_HOTSTRING_LENGTH), message)
+        self.assertNotIn("Private", message)
+        self.assertNotIn("ü", message)
+
+        with self.assertLogs("bttext.datamodel", level="WARNING"):
+            with closing(DataModel(EventEmitter(), path, allow_create=False)) as model:
+                snippet = model.get_snippet(1)
+                snippet.hotstring = ";fixed"
+                model.edit_snippet(snippet)
+        with self.assertNoLogs("bttext.datamodel", level="WARNING"):
+            with closing(DataModel(EventEmitter(), path, allow_create=False)) as model:
+                self.assertIn(snippet, model.get_hotstring_snippets())
 
     def test_hotstrings_accepted_by_the_model_can_be_reopened(self):
         path = self.create_database()

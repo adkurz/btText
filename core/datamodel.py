@@ -3,6 +3,7 @@
 import dataclasses
 import functools
 import inspect
+import logging
 import sqlite3
 from pathlib import Path
 
@@ -21,6 +22,8 @@ from core.model_errors import (
 )
 from core.migrations import get_database_version, migrate_database
 
+
+logger = logging.getLogger("bttext.datamodel")
 
 # Match str.strip() and str.isspace() in SQLite, including Unicode whitespace.
 _WHITESPACE = (
@@ -218,6 +221,18 @@ class DataModel:
             )
         self._validate_stored_snippets()
 
+        # Warn once per open. The original values remain available for editing.
+        skipped = self._connection.execute(
+            "SELECT count(*) FROM snippet WHERE hotstring IS NOT NULL "
+            "AND length(hotstring) > ?",
+            (MAX_HOTSTRING_LENGTH,),
+        ).fetchone()[0]
+        if skipped:
+            logger.warning(
+                "Skipped hotstrings exceeding the length limit (count=%d, maximum=%d)",
+                skipped, MAX_HOTSTRING_LENGTH,
+            )
+
     def _validate_stored_snippets(self) -> None:
         """Find the first invalid field in one scan without loading snippet bodies."""
         invalid = self._connection.execute(
@@ -231,7 +246,7 @@ class DataModel:
                 WHEN typeof(markdown_enabled) <> 'integer' OR markdown_enabled NOT IN (0, 1)
                     THEN 'markdown_enabled'
                 WHEN hotstring IS NOT NULL AND (
-                    typeof(hotstring) <> 'text' OR length(hotstring) NOT BETWEEN 1 AND :maximum
+                    typeof(hotstring) <> 'text' OR hotstring = ''
                     OR hotstring GLOB :whitespace OR instr(hotstring, char(0)) > 0
                 ) THEN 'hotstring'
               END FROM snippet
@@ -240,7 +255,6 @@ class DataModel:
             """,
             {
                 "spaces": _WHITESPACE,
-                "maximum": MAX_HOTSTRING_LENGTH,
                 "whitespace": f"*[{_WHITESPACE}]*",
             },
         ).fetchone()
@@ -872,12 +886,14 @@ class DataModel:
 
     @_translate_sqlite_errors
     def get_hotstring_snippets(self) -> tuple[Snippet, ...]:
-        """Return all snippets that have an expansion hotstring."""
+        """Return snippets whose hotstrings fit the matcher's input buffer."""
         rows = self._connection.execute(
             "SELECT id, category_id, name, weight, content, hotstring, "
             "markdown_enabled "
             "FROM snippet WHERE hotstring IS NOT NULL "
-            "ORDER BY length(hotstring) DESC, id"
+            "AND length(hotstring) BETWEEN 1 AND ? "
+            "ORDER BY length(hotstring) DESC, id",
+            (MAX_HOTSTRING_LENGTH,),
         )
         return tuple(
             Snippet(
