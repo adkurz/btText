@@ -311,8 +311,9 @@ class KeyboardHook:
 
     def update(self, hotstrings: Mapping[str, object]) -> None:
         """Replace active hotstrings without reinstalling the hook."""
-        self._cancel_pending()
         with self._state_lock:
+            # A match may have been queued while we waited for the hook lock.
+            self._cancel_pending()
             self._matcher.update(hotstrings)
 
     def start(self) -> None:

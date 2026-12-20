@@ -118,6 +118,60 @@ class HotstringControllerTestCase(unittest.TestCase):
                     model.close()
 
     @patch("ui.hotstring_controller.wx.MessageBox")
+    def test_failed_reload_after_deletion_pauses_matches_until_next_save(self, message_box):
+        for delete_category in (False, True):
+            with self.subTest(delete_category=delete_category):
+                ee = EventEmitter()
+                model = datamodel.DataModel(ee, ":memory:")
+                self.addCleanup(model.close)
+                root = model.add_category(datamodel.Category("Root"))
+                child = model.add_category(datamodel.Category("Child", parent_id=root.id))
+                other = model.add_category(datamodel.Category("Other"))
+                removed = model.add_snippet(
+                    datamodel.Snippet("Removed", "Old text", child.id, hotstring="x")
+                )
+                kept = model.add_snippet(
+                    datamodel.Snippet("Kept", "Current text", other.id, hotstring="y")
+                )
+                controller = HotstringController(
+                    Mock(), ee, model, AppSettings, Mock(), Mock(), render_unchanged,
+                )
+                controller.refresh()
+                hook = controller._hook
+
+                def match(trigger):
+                    self.assertIsNone(hook._matcher.character(trigger))
+                    return hook._matcher.character(" ")
+
+                self.assertEqual(match("x"), removed)
+                checkpoint = hotstrings.InputCheckpoint((42, 43, 44))
+                hook._pending_checkpoint = checkpoint
+                message_box.reset_mock()
+                with patch.object(
+                    model, "get_hotstring_snippets",
+                    side_effect=datamodel.DataModelError(
+                        "database_operation_failed", "Read failed", reason="offline",
+                    ),
+                ):
+                    if delete_category:
+                        model.delete_category(root.id)
+                    else:
+                        model.delete_snippets([removed.id])
+
+                self.assertEqual(model.get_hotstring_snippets(), (kept,))
+                self.assertIsNone(match("x"))
+                self.assertIsNone(match("y"))
+                self.assertTrue(checkpoint.cancelled.is_set())
+                message_box.assert_called_once()
+                self.assertIn("offline", message_box.call_args.args[0])
+
+                kept.content = "Updated text"
+                model.edit_snippet(kept)
+                self.assertIsNone(match("x"))
+                self.assertEqual(match("y"), kept)
+                message_box.assert_called_once()
+
+    @patch("ui.hotstring_controller.wx.MessageBox")
     @patch("ui.hotstring_controller.hotstrings.KeyboardHook")
     def test_start_failure_is_reported(self, keyboard_hook, message_box):
         keyboard_hook.return_value.start.side_effect = OSError("hook unavailable")

@@ -364,6 +364,14 @@ class CheckpointTestCase(unittest.TestCase):
             action()
             self.assertTrue(self.checkpoint.cancelled.is_set())
 
+    def test_refresh_cancels_match_queued_while_waiting_for_hook_lock(self):
+        queued = hotstrings.InputCheckpoint(CONTEXT)
+        with patch.object(self.hook, "_state_lock") as lock:
+            # Simulate the hook finishing a match just before update gets the lock.
+            lock.__enter__.side_effect = lambda: setattr(self.hook, "_pending_checkpoint", queued)
+            self.hook.update({})
+        self.assertTrue(queued.cancelled.is_set())
+
 
 class QueuedControllerTestCase(unittest.TestCase):
     def controller(self, renderer=None):

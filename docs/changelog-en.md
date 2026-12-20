@@ -10,6 +10,8 @@
 
 - Fixed: Creating a snippet in the current category now selects only the new snippet, so pressing Enter inserts its text. Enter and F2 do nothing when multiple snippets are selected.
 
+- Fixed: Deleted hotstrings no longer expand if a reload fails. In this case, btText displays an error message and pauses automatic expansion until it can reload the hotstrings.
+
 ## [v1.3.2] 2026-11-01
 
 - Changed: Tab no longer acts as a hotstring boundary. Tab and Shift+Tab pass through unchanged and reset abbreviation matching, preventing accidental expansion in the next input field.

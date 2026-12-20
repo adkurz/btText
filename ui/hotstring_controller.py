@@ -98,10 +98,28 @@ class HotstringController:
 
     def refresh(self, *_arguments) -> None:
         """Reload active hotstrings after snippet changes or category deletion."""
-        snippets = self._model.get_hotstring_snippets()
-        self._hook.update(
-            {snippet.hotstring: snippet for snippet in snippets if snippet.hotstring}
-        )
+        try:
+            snippets = self._model.get_hotstring_snippets()
+            self._hook.update(
+                {snippet.hotstring: snippet for snippet in snippets if snippet.hotstring}
+            )
+        except Exception as error:
+            # Changes are already committed. Invalidate queued and future matches
+            # before any error dialog can pump pending expansion callbacks.
+            self._hook.update({})
+            if not isinstance(error, datamodel.DataModelError):
+                raise
+            wx.MessageBox(
+                # Translators: Hotstring matching is paused after a database
+                # read failure. {reason} describes the database error.
+                _(
+                    "btText could not reload hotstrings. Hotstrings are paused. "
+                    "Save a snippet or restart btText to try again.\n\n{reason}"
+                ).format(reason=format_user_error(error)),
+                _("Hotstring error"),
+                wx.OK | wx.ICON_ERROR,
+                self._parent,
+            )
 
     def _queue_expansion(
         self,

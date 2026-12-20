@@ -10,6 +10,8 @@
 
 - Behoben: Nach dem Anlegen eines Textbausteins in der aktuellen Kategorie ist nur der neue Baustein ausgewählt. So fügt die Eingabetaste den neuen Text ein. Bei Mehrfachauswahl bleiben die Eingabetaste und F2 ohne Wirkung.
 
+- Behoben: Gelöschte Hotstrings werden auch dann nicht mehr erweitert, wenn das Neuladen fehlschlägt. In diesem Fall zeigt btText eine Fehlermeldung an und setzt die automatische Erweiterung aus, bis die Hotstrings wieder geladen werden können.
+
 ## [v1.3.2] 01.11.2026
 
 - Geändert: Tab ist kein Endezeichen für Hotstrings mehr. Tab und Umschalt+Tab werden unverändert an die Zielanwendung weitergegeben und setzen die Kürzelerkennung zurück, damit im nächsten Eingabefeld keine versehentliche Erweiterung erfolgt.
