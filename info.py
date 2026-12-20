@@ -2,6 +2,6 @@
 
 author = "Adrian Kurz"
 name = "btText"
-version = "1.3.2"
+version = "1.3.3"
 copyright = "Copyright (c) 2026 Adrian Kurz."
 license = "MIT License"
