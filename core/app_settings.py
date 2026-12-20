@@ -1,6 +1,7 @@
 """Application settings and mode-aware INI-file persistence."""
 
 import dataclasses
+import os
 from configparser import ConfigParser, Error as ConfigParserError
 from pathlib import Path
 
@@ -16,6 +17,14 @@ APPEARANCES = (APPEARANCE_SYSTEM, APPEARANCE_LIGHT, APPEARANCE_DARK)
 
 class SettingsError(UserFacingError):
     """Raised when application settings cannot be loaded or saved."""
+
+
+def _database_path(value: str | Path) -> Path:
+    """Expand only explicit home paths so a leading tilde can be literal."""
+    path = Path(value)
+    if str(value).startswith(("~/", "~\\")):
+        return path.expanduser()
+    return path
 
 
 @dataclasses.dataclass(frozen=True)
@@ -39,7 +48,7 @@ class AppSettings:
             object.__setattr__(
                 self,
                 "database_file",
-                str(Path(self.database_file).expanduser().resolve()),
+                str(_database_path(self.database_file).resolve()),
             )
 
 
@@ -95,7 +104,7 @@ class SettingsStore:
                 fallback=defaults.database_file,
             )
             if database_file is not None:
-                database_path = Path(database_file).expanduser()
+                database_path = _database_path(database_file)
                 if not database_path.is_absolute():
                     database_path = self.settings_file.parent / database_path
                 database_file = str(database_path.resolve())
@@ -179,16 +188,16 @@ class SettingsStore:
                 ),
             }
             if settings.database_file is not None:
-                database_path = Path(settings.database_file).expanduser().resolve()
+                database_path = Path(settings.database_file)
                 settings_directory = self.settings_file.parent.resolve()
-                # Keep the database path portable within whichever data
-                # directory is active. Databases elsewhere remain explicit
-                # absolute paths.
-                parser["general"]["database_file"] = (
-                    database_path.name
-                    if database_path.parent == settings_directory
-                    else str(database_path)
-                )
+                stored_path = str(database_path)
+                if database_path.parent == settings_directory:
+                    stored_path = database_path.name
+                    # Preserve leading whitespace through INI parsing and
+                    # make literal tilde names unambiguously relative.
+                    if stored_path.startswith("~") or stored_path[:1].isspace():
+                        stored_path = f".{os.sep}{stored_path}"
+                parser["general"]["database_file"] = stored_path
             parser["hotstrings"] = {
                 "enabled": str(settings.hotstrings_enabled),
                 "preserve_boundary": str(settings.preserve_hotstring_boundary),

@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -162,6 +163,53 @@ class SettingsStoreTestCase(unittest.TestCase):
                 store.load().database_file,
                 str(database_file.resolve()),
             )
+
+    def test_portable_database_names_with_tilde_or_leading_spaces_round_trip(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            directory = Path(temporary_directory)
+            settings_file = directory / "settings.ini"
+            store = SettingsStore(settings_file)
+            for name in ("~demo.db", " Beispiel.db", "  two spaces.db"):
+                with self.subTest(name=name):
+                    database_file = directory / name
+                    database_file.touch()
+                    store.save(AppSettings(database_file=str(database_file)))
+
+                    self.assertIn(
+                        f"database_file = .{os.sep}{name}\n",
+                        settings_file.read_text(encoding="utf-8"),
+                    )
+                    self.assertEqual(
+                        store.load().database_file,
+                        str(database_file.resolve()),
+                    )
+
+    def test_existing_tilde_filename_is_relative_to_settings_file(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            directory = Path(temporary_directory)
+            settings_file = directory / "settings.ini"
+            settings_file.write_text(
+                "[general]\ndatabase_file = ~demo.db\n", encoding="utf-8"
+            )
+
+            self.assertEqual(
+                SettingsStore(settings_file).load().database_file,
+                str((directory / "~demo.db").resolve()),
+            )
+
+    def test_explicit_home_directory_paths_are_expanded(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            settings_file = Path(temporary_directory) / "settings.ini"
+            for separator in {"/", os.sep}:
+                with self.subTest(separator=separator):
+                    settings_file.write_text(
+                        f"[general]\ndatabase_file = ~{separator}demo.db\n",
+                        encoding="utf-8",
+                    )
+                    self.assertEqual(
+                        SettingsStore(settings_file).load().database_file,
+                        str((Path.home() / "demo.db").resolve()),
+                    )
 
     def test_external_database_is_saved_as_absolute_path(self):
         with (
