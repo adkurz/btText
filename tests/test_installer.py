@@ -165,7 +165,9 @@ class NativeInstallerTests(unittest.TestCase):
     def legacy_install(self, version="1.3.2"):
         (self.folder / "btText.exe").write_bytes(b"old")
         (self.folder / "_internal").mkdir()
-        (self.folder / "_internal/bttext-install-mode.json").write_bytes(b"marker")
+        (self.folder / "_internal/bttext-install-mode.json").write_bytes(
+            b'{"mode": "installed"}\r\n'
+        )
         uninstaller = self.folder / "uninstall.exe"
         uninstaller.write_bytes(b"must not run")
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, self.legacy) as key:
@@ -189,8 +191,17 @@ class NativeInstallerTests(unittest.TestCase):
         self.uninstall()
         self.assertFalse(self.folder.exists(), list(self.folder.rglob("*")))
 
+    def test_migration_from_1_2_preserves_files_inside_internal(self):
+        self.check_migration("1.2")
+
+    def test_migration_from_1_2_1_preserves_files_in_the_install_directory(self):
+        self.check_migration("1.2.1")
+
     def test_migration_keeps_custom_path_shortcuts_and_user_files(self):
-        self.legacy_install()
+        self.check_migration("1.3.2")
+
+    def check_migration(self, version):
+        self.legacy_install(version)
         self.startup.write_bytes(b"existing")
         self.desktop.write_bytes(b"existing")
         files = ("data.db", "settings.ini", "logs/btText.log", "_internal/custom.db",
@@ -203,6 +214,8 @@ class NativeInstallerTests(unittest.TestCase):
         self.assertTrue((self.folder / "uninstall.exe").exists())
         self.execute(self.setup)
         self.assertEqual((self.folder / "btText.exe").read_bytes(), b"new")
+        for name in files:
+            self.assertEqual((self.folder / name).read_bytes(), b"keep")
         self.assertFalse((self.folder / "uninstall.exe").exists())
         with self.assertRaises(FileNotFoundError):
             winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.legacy)
@@ -247,8 +260,21 @@ class NativeInstallerTests(unittest.TestCase):
             winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.legacy)
         self.uninstall()
 
-    def test_rejects_portable_partial_and_unsupported_installations(self):
+    def test_1_2_requires_the_installed_marker_and_matching_uninstaller(self):
         self.legacy_install("1.2.1")
+        marker = self.folder / "_internal/bttext-install-mode.json"
+        marker.write_bytes(b'{"mode": "portable"}')
+        self.execute(self.setup, success=False)
+        marker.write_bytes(b'{"mode": "installed"}')
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.legacy, 0, winreg.KEY_WRITE) as key:
+            winreg.SetValueEx(key, "UninstallString", 0, winreg.REG_SZ,
+                              str(self.root / "uninstall.exe"))
+        self.execute(self.setup, success=False)
+        self.assertEqual((self.folder / "uninstall.exe").read_bytes(), b"must not run")
+        self.assertEqual((self.folder / "btText.exe").read_bytes(), b"old")
+
+    def test_rejects_portable_partial_and_unsupported_installations(self):
+        self.legacy_install("1.2.10")
         self.execute(self.setup, success=False)
         (self.folder / "_internal/bttext-install-mode.json").unlink()
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.legacy, 0, winreg.KEY_WRITE) as key:

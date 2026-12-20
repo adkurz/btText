@@ -213,6 +213,19 @@ begin
   end;
 end;
 
+function SupportedNSISInstall(Target, Version: String): Boolean;
+var
+  Marker: AnsiString;
+begin
+  { The 1.2 installers could accept a populated or portable folder. Verify
+    the marker shipped by both releases before adopting that directory. }
+  if (Version = '1.2') or (Version = '1.2.1') then
+    Result := LoadStringFromFile(Target + '\_internal\bttext-install-mode.json', Marker) and
+      (Trim(String(Marker)) = '{"mode": "installed"}')
+  else
+    Result := (Version = '1.3.0') or (Version = '1.3.1') or (Version = '1.3.2');
+end;
+
 function ValidateDirectory: String;
 var
   Target, Previous, Version, Command, Key: String;
@@ -252,7 +265,7 @@ begin
   if MigrateNSIS then
   begin
     if not RegQueryStringValue(HKCU, LegacyKey, 'DisplayVersion', Version) or
-      ((Version <> '1.3.0') and (Version <> '1.3.1') and (Version <> '1.3.2')) or
+      not SupportedNSISInstall(Target, Version) or
       not RegQueryStringValue(HKCU, LegacyKey, 'UninstallString', Command) or
       (CompareText(RemoveQuotes(Command), Target + '\uninstall.exe') <> 0) or
       (not FileExists(Target + '\uninstall.exe') and not RegKeyExists(HKCU, InnoKey)) then Exit;
@@ -295,7 +308,8 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   { Only retire the previous registration once Inno has installed its own
-    files and uninstaller. Never execute the old uninstall command. }
+    files and uninstaller. Never run the NSIS uninstaller. Version 1.2
+    recursively deletes _internal and 1.2.1 deletes the entire install folder. }
   if (CurStep = ssPostInstall) and MigrateNSIS then
   begin
     CleanupFailed := (LegacyHandle <> 0) and not DeleteFile(ExpandConstant('{app}\uninstall.exe'));
