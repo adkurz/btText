@@ -25,7 +25,7 @@ class SearchDialog(wx.Dialog):
         self._model = model
         self._selected_snippet_id = None
         self._updating_results = False
-        self._selection_check_pending = False
+        self._pending_selection_check: object | None = None
         self._search_timer = wx.Timer(self)
 
         pane = wx.Panel(self)
@@ -122,15 +122,18 @@ class SearchDialog(wx.Dialog):
         self.search_input.SetFocus()
 
     def _on_search_text_changed(self, event: wx.CommandEvent):
-        """Restart the debounce interval after the query changes."""
-        # Restarting the one-shot timer coalesces rapid typing into one query.
+        """Invalidate old results immediately, delaying only the database query."""
         self._search_timer.Stop()
+        self._pending_selection_check = None
         self._selected_snippet_id = None
         self.open_button.Enable(False)
-        if not self.search_input.GetValue():
+        self._updating_results = True
+        try:
             self.result_list.DeleteAllItems()
-            return
-        self._search_timer.StartOnce(SEARCH_DELAY_MS)
+        finally:
+            self._updating_results = False
+        if self.search_input.GetValue():
+            self._search_timer.StartOnce(SEARCH_DELAY_MS)
 
     def _on_search_timer(self, event: wx.TimerEvent):
         """Run the pending query after the debounce timer expires."""
@@ -142,9 +145,6 @@ class SearchDialog(wx.Dialog):
         with utils.frozen(self.result_list):
             self._updating_results = True
             try:
-                self.result_list.DeleteAllItems()
-                self._selected_snippet_id = None
-                self.open_button.Enable(False)
                 if not term:
                     return
 
@@ -186,23 +186,40 @@ class SearchDialog(wx.Dialog):
         self._selected_snippet_id = self.result_list.GetItemData(index)
         self.open_button.Enable(True)
 
+    def _is_current_result(self, event: wx.ListEvent, *, selected: bool = True) -> bool:
+        """Check that the row still represents the same snippet and selection."""
+        index = event.GetIndex()
+        return (
+            not self._updating_results
+            and 0 <= index < self.result_list.GetItemCount()
+            and event.GetData() == self.result_list.GetItemData(index)
+            and self.result_list.IsSelected(index) == selected
+        )
+
     def _on_result_selected(self, event: wx.ListEvent):
         """Remember the model ID associated with the selected result."""
-        self._selected_snippet_id = self.result_list.GetItemData(event.GetIndex())
+        if not self._is_current_result(event):
+            return
+        self._selected_snippet_id = event.GetData()
         self.open_button.Enable(True)
 
     def _on_result_deselected(self, event: wx.ListEvent):
         """Check for a missing selection after native events have settled."""
-        if self._updating_results or not self.result_list.GetItemCount():
+        if self._pending_selection_check is not None:
             return
-        if self._selection_check_pending:
+        if not self._is_current_result(event, selected=False):
             return
-        self._selection_check_pending = True
-        wx.CallAfter(self._ensure_result_selected, event.GetIndex())
+        # A previous query's callback may still be queued when new rows appear.
+        self._pending_selection_check = object()
+        wx.CallAfter(
+            self._ensure_result_selected, event.GetIndex(), self._pending_selection_check
+        )
 
-    def _ensure_result_selected(self, fallback_index: int):
+    def _ensure_result_selected(self, fallback_index: int, check: object):
         """Restore a selection only when no newer result was selected."""
-        self._selection_check_pending = False
+        if check is not self._pending_selection_check:
+            return
+        self._pending_selection_check = None
         if self._updating_results or not self.result_list.GetItemCount():
             return
         if self.result_list.GetFirstSelected() != -1:
@@ -214,7 +231,9 @@ class SearchDialog(wx.Dialog):
 
     def _on_result_activated(self, event: wx.ListEvent):
         """Accept a result activated by keyboard or mouse."""
-        self._on_result_selected(event)
+        if not self._is_current_result(event):
+            return
+        self._selected_snippet_id = event.GetData()
         self._accept_selection()
 
     def _on_open(self, event: wx.CommandEvent):
@@ -235,4 +254,5 @@ class SearchDialog(wx.Dialog):
     def Destroy(self):
         """Stop the owned timer before destroying the native dialog."""
         self._search_timer.Stop()
+        self._pending_selection_check = None
         return super().Destroy()
