@@ -306,6 +306,13 @@ _FORMATTERS: dict[str, ErrorFormatter] = {
     "snippet_hotstring_whitespace": lambda parameters: _(
         "The hotstring must not contain whitespace."
     ),
+    # Translators: {other} is the existing hotstring of snippet {name}.
+    # Typing {character} would expand {shorter} before completing {longer}.
+    "snippet_hotstring_conflict": lambda parameters: _(
+        "The snippet “{name}” already uses “{other}”. When you type “{longer}”, "
+        "the character “{character}” would trigger “{shorter}”. "
+        "Choose a different hotstring."
+    ).format(**parameters),
     # Translators: A null character cannot be used in a hotstring.
     "snippet_hotstring_null": lambda parameters: _(
         "The hotstring must not contain a null character."

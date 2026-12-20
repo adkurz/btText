@@ -2,13 +2,32 @@
 
 import string
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping, Set
 from typing import Generic, TypeVar
 
 from core.user_errors import UserFacingError
 
 
 MAX_HOTSTRING_LENGTH = 256
+
+
+def is_hotstring_boundary(character: str) -> bool:
+    """Recognize the same boundaries when validating and typing a hotstring."""
+    return (
+        character.isspace()
+        or character in string.punctuation
+        or unicodedata.category(character).startswith("P")
+    )
+
+
+def hotstring_conflicts(triggers: Set[str]) -> Iterator[tuple[str, str]]:
+    """Yield the shorter trigger and the longer one it would interrupt."""
+    for longer in triggers:
+        for index, character in enumerate(longer):
+            if index and is_hotstring_boundary(character):
+                shorter = longer[:index]
+                if shorter in triggers:
+                    yield shorter, longer
 
 
 class HotstringExpansionError(UserFacingError):
@@ -58,12 +77,7 @@ class HotstringMatcher(Generic[Payload]):
         if character == "\t":
             self.reset()
             return None
-        is_boundary = (
-            character.isspace()
-            or character in string.punctuation
-            or unicodedata.category(character).startswith("P")
-        )
-        if is_boundary:
+        if is_hotstring_boundary(character):
             payload = self._hotstrings.get(self._buffer)
             if payload is not None or character.isspace():
                 self.reset()

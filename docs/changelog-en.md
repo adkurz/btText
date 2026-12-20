@@ -2,6 +2,8 @@
 
 ## [v1.3.3] 
 
+- Changed: btText now prevents you from saving conflicting hotstrings. For example, you cannot use `addr` and `addr.home` together because typing the period would trigger `addr`. You can still use `addr` and `address` together. At startup, btText warns you about existing conflicts and leaves your saved hotstrings unchanged.
+
 - Changed: All dependencies have been updated.
 
 - Fixed: Opening a current btText database restored from an SQL dump now preserves the category hierarchy, hotstrings and Markdown settings even when the schema version is missing.

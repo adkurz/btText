@@ -2,6 +2,8 @@
 
 ## [v1.3.3] 
 
+- Geändert: btText lehnt konkurrierende Hotstrings beim Speichern ab. So können `adr` und `adr.privat` nicht zusammen verwendet werden, weil der Punkt bereits `adr` auslösen würde. `adr` und `adresse` funktionieren weiterhin zusammen. Beim Start weist btText auf bestehende Konflikte hin und lässt die gespeicherten Kürzel unverändert.
+
 - Geändert: Alle Abhängigkeiten wurden aktualisiert.
 
 - Behoben: Beim Öffnen einer aus einem SQL-Dump wiederhergestellten aktuellen btText-Datenbank bleiben die Kategoriehierarchie, Hotstrings und Markdown-Einstellungen auch dann erhalten, wenn die Schemaversion fehlt.

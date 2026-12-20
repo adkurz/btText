@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from functools import partial
+from itertools import islice
 import threading
 
 import wx
@@ -10,7 +11,11 @@ from core import datamodel
 from core.app_settings import AppSettings
 from core.error_messages import format_user_error
 from core.events import EventEmitter
-from core.hotstrings import HotstringExpansionCancelled, HotstringExpansionError
+from core.hotstrings import (
+    HotstringExpansionCancelled,
+    HotstringExpansionError,
+    hotstring_conflicts,
+)
 from core.variables import (
     VariableError,
     VariableRenderingCancelled,
@@ -61,6 +66,7 @@ class HotstringController:
         self._schedule_clipboard_restore = schedule_clipboard_restore
         self._notify_expansion = notify_expansion
         self._render_snippet = render_snippet
+        self._checked_stored_conflicts = False
         self._queue_lock = threading.Lock()
         self._clipboard_session = (
             clipboard_session
@@ -103,9 +109,10 @@ class HotstringController:
         """Reload active hotstrings after snippet changes or category deletion."""
         try:
             snippets = self._model.get_hotstring_snippets()
-            self._hook.update(
-                {snippet.hotstring: snippet for snippet in snippets if snippet.hotstring}
-            )
+            triggers = {
+                snippet.hotstring: snippet for snippet in snippets if snippet.hotstring
+            }
+            self._hook.update(triggers)
         except Exception as error:
             # Changes are already committed. Invalidate queued and future matches
             # before any error dialog can pump pending expansion callbacks.
@@ -123,6 +130,37 @@ class HotstringController:
                 wx.OK | wx.ICON_ERROR,
                 self._parent,
             )
+            return
+
+        # Warn once after a successful load. Keep the existing matching order
+        # and allow users to correct legacy assignments at their own pace.
+        if not self._checked_stored_conflicts:
+            self._checked_stored_conflicts = True
+            conflicts = hotstring_conflicts(triggers.keys())
+            examples = [
+                # Translators: The shorter hotstring expands first.
+                _("“{shorter}” interrupts “{longer}”").format(
+                    shorter=shorter, longer=longer,
+                )
+                for shorter, longer in islice(conflicts, 5)
+            ]
+            if examples:
+                if next(conflicts, None) is not None:
+                    examples.append("…")
+                details = "\n".join(examples)
+                wx.MessageBox(
+                    # Translators: {examples} lists conflicting hotstring pairs.
+                    _(
+                        "Some hotstrings expand before you can finish typing "
+                        "another hotstring.\n\n{examples}\n\n"
+                        "Your snippets are unchanged. Use F3 to find a hotstring "
+                        "and F2 to edit it."
+                    ).format(examples=details),
+                    # Translators: Title of the warning about existing hotstring conflicts.
+                    _("Conflicting hotstrings"),
+                    wx.OK | wx.ICON_WARNING,
+                    self._parent,
+                )
 
     def _queue_expansion(
         self,

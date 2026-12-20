@@ -293,6 +293,67 @@ class DataModelTestCase(unittest.TestCase):
             )
         self.assertEqual(context.exception.code, "snippet_hotstring_duplicate")
 
+    def test_hotstring_conflicts_are_rejected_in_both_orders_across_categories(self):
+        first = self.model.add_category(Category("First"))
+        second = self.model.add_category(Category("Second"))
+        for shorter, longer in (
+            ("abc", "abc.def"), (";adr", ";adr-privat"), ("a", "a…b"),
+            ("x.y", "x.y_"), ("%", "%#"), (";", ";;mfg"),
+        ):
+            for stored, candidate in ((shorter, longer), (longer, shorter)):
+                with self.subTest(stored=stored, candidate=candidate):
+                    existing = self.model.add_snippet(
+                        Snippet("Existing", "Body", first.id, hotstring=stored)
+                    )
+                    self.events.events.clear()
+                    draft = Snippet("New", "Body", second.id, hotstring=candidate)
+                    with self.assertRaises(SnippetValidationError) as raised:
+                        self.model.add_snippet(draft)
+                    self.assertEqual(raised.exception.code, "snippet_hotstring_conflict")
+                    self.assertEqual(raised.exception.parameters, {
+                        "shorter": shorter, "longer": longer,
+                        "character": longer[len(shorter)], "other": stored,
+                        "name": "Existing",
+                    })
+                    self.assertIsNone(draft.id)
+                    self.assertIsNone(self.model.hotstring_exist(candidate))
+                    self.assertEqual(self.events.events, [])
+                    self.model.delete_snippets([existing.id])
+
+    def test_nonconflicting_prefixes_and_punctuation_remain_matchable(self):
+        category = self.model.add_category(Category("Category"))
+        triggers = ("abc", "abcd", "ABC.def", ";adr", ";adresse", ";;mfg",
+                    "a.b", "a.c", "mfg;", "with-hyphen", "a_b", "ab_cd")
+        for trigger in triggers:
+            self.model.add_snippet(
+                Snippet(trigger, "Body", category.id, hotstring=trigger)
+            )
+        matcher = HotstringMatcher()
+        matcher.update({s.hotstring: s.name for s in self.model.get_hotstring_snippets()})
+        for trigger in triggers:
+            with self.subTest(trigger=trigger):
+                for character in trigger:
+                    self.assertIsNone(matcher.character(character))
+                self.assertEqual(matcher.character(" "), trigger)
+
+    def test_edit_excludes_own_old_trigger_but_checks_other_snippets(self):
+        category = self.model.add_category(Category("Category"))
+        snippet = self.model.add_snippet(
+            Snippet("First", "Body", category.id, hotstring="abc")
+        )
+        snippet.hotstring = "abc.def"
+        self.model.edit_snippet(snippet)
+        snippet.hotstring = "abc"
+        self.model.edit_snippet(snippet)
+        self.model.add_snippet(Snippet("Second", "Body", category.id, hotstring="x"))
+        self.events.events.clear()
+        snippet.hotstring = " x.y "
+        with self.assertRaises(SnippetValidationError) as raised:
+            self.model.edit_snippet(snippet)
+        self.assertEqual(raised.exception.code, "snippet_hotstring_conflict")
+        self.assertEqual(self.model.get_snippet(snippet.id).hotstring, "abc")
+        self.assertEqual(self.events.events, [])
+
     def test_hotstring_whitespace_is_rejected_and_empty_value_is_disabled(self):
         category = self.model.add_category(Category("Category"))
         with self.assertRaises(SnippetValidationError) as context:

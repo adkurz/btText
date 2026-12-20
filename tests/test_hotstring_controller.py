@@ -58,6 +58,37 @@ class HotstringControllerTestCase(unittest.TestCase):
                       "snippets.edited", "snippets.deleted", "category.deleted"):
             ee.on.assert_any_call(event, controller.refresh)
 
+    @patch("ui.hotstring_controller.wx.MessageBox")
+    def test_existing_conflicts_warn_once_and_can_be_corrected(self, message_box):
+        ee = EventEmitter()
+        model = datamodel.DataModel(ee, ":memory:")
+        self.addCleanup(model.close)
+        model._connection.executescript("""
+            INSERT INTO category (name) VALUES ('Source'), ('Destination');
+            INSERT INTO snippet (category_id, name, content, hotstring)
+            VALUES (1, 'Short', 'Private text', 'abc'), (1, 'Long', 'Body', 'abc.def');
+        """)
+        controller = HotstringController(
+            Mock(), ee, model, AppSettings, Mock(), Mock(), render_unchanged,
+        )
+        controller.refresh()
+        message_box.assert_called_once()
+        message = message_box.call_args.args[0]
+        self.assertIn("abc.def", message)
+        self.assertEqual(message.count("abc"), 2)
+        self.assertNotIn("Private text", message)
+        self.assertEqual(model.get_snippet(1).hotstring, "abc")
+        self.assertEqual(model.get_snippet(2).hotstring, "abc.def")
+        model.move_snippets([2], 2)
+        snippet = model.get_snippet(1)
+        snippet.hotstring = "other"
+        model.edit_snippet(snippet)
+        message_box.assert_called_once()
+        matcher = controller._hook._matcher
+        for character in "abc.def":
+            self.assertIsNone(matcher.character(character))
+        self.assertEqual(matcher.character(" ").id, 2)
+
     @patch("ui.hotstring_controller.hotstrings.KeyboardHook")
     def test_category_deletion_removes_subtree_hotstrings(self, keyboard_hook):
         for keep_survivor in (False, True):

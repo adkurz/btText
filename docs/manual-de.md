@@ -119,7 +119,7 @@ Wählen Sie im Kategorienbaum eine Kategorie und öffnen Sie im Kontextmenü der
 - **Hotstring**: optionales Kürzel für die automatische Erweiterung.
 - **Inhalt**: der Text, der eingefügt werden soll.
 
-Mit **Speichern** übernehmen Sie die Änderungen. Der Name und der Inhalt dürfen nicht leer sein. Ein Hotstring darf keine Leerzeichen enthalten und muss in der gesamten Datenbank eindeutig sein.
+Mit **Speichern** übernehmen Sie die Änderungen. Der Name und der Inhalt dürfen nicht leer sein. Ein [Hotstring](#hotstrings-einrichten) muss in der gesamten Datenbank eindeutig sein.
 
 Zum Bearbeiten markieren Sie einen einzelnen Textbaustein und wählen im Kontextmenü **Textbaustein bearbeiten** oder drücken `F2`.
 
@@ -258,7 +258,11 @@ Wenn Sie vor der Erweiterung schon weitertippen, bleiben das Kürzel, das Leerze
 2. Tragen Sie im Feld **Hotstring** ein Kürzel ohne Leerzeichen ein.
 3. Speichern Sie den Textbaustein.
 
-Hotstrings werden nach Änderungen automatisch neu geladen. Sie sind Groß-/Kleinschreibung-sensitiv: Verwenden Sie das Kürzel in genau der gespeicherten Schreibweise.
+btText lädt Hotstrings nach Änderungen automatisch neu. Achten Sie bei der Eingabe auf die gespeicherte Groß- und Kleinschreibung.
+
+Sie können Begrenzungszeichen auch innerhalb eines Hotstrings verwenden, etwa in `adr.privat`. Ist allerdings bereits `adr` vergeben, würde der Punkt dieses kürzere Kürzel auslösen. In diesem Fall lehnt btText die Kombination beim Speichern ab, unabhängig davon, welches Kürzel Sie zuerst angelegt haben. `adr` und `adresse` lassen sich zusammen verwenden, weil der Buchstabe `e` keine Erweiterung auslöst.
+
+Wenn btText beim Start auf einen bestehenden Konflikt hinweist, bleiben beide Textbausteine erhalten. Suchen Sie eines der Kürzel mit `F3` und ändern Sie es mit `F2`.
 
 btText überwacht die Tastatur nur, wenn Hotstrings in den Einstellungen aktiviert sind, was standardmäßig der Fall ist. Die Eingabe wird beim Wechsel in ein anderes Vordergrundfenster neu begonnen. Mit der Rücktaste kann ein Teil des bisher eingegebenen Kürzels korrigiert werden.
 

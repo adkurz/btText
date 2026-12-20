@@ -118,7 +118,7 @@ Select a category in the category tree and select **New Text Snippet** (Neuer Te
 - **Hotstring**: Optional shortcut for automatic expansion.
 - **Content**: The text to be inserted.
 
-Click **Save** to apply changes. The name and content must not be empty. A hotstring must not contain spaces and must be unique throughout the entire database.
+Click **Save** to apply changes. The name and content must not be empty. A [hotstring](#setting-up-hotstrings) must be unique throughout the entire database.
 
 To edit, select a single text snippet and select **Edit text snippet** (Textbaustein bearbeiten) from the context menu or press `F2`.
 
@@ -257,7 +257,11 @@ If you continue typing before expansion starts, the shortcut, the space or punct
 2. Enter a shortcut without spaces in the **Hotstring** field.
 3. Save the text snippet.
 
-Hotstrings are reloaded automatically after changes. They are case-sensitive: use the shortcut in the exact casing it was saved.
+btText reloads hotstrings automatically after changes. Hotstrings are case-sensitive, so use the same capitalization you saved.
+
+You can use boundary characters inside a hotstring, as in `addr.home`. If you already use `addr`, typing the period would trigger the shorter hotstring. btText rejects this combination when you save, regardless of which hotstring you created first. You can use `addr` and `address` together because typing the letter `e` does not trigger expansion.
+
+If btText reports an existing conflict at startup, both snippets are preserved. Use `F3` to find one of the hotstrings and `F2` to edit it.
 
 btText only monitors the keyboard if "Enable hotstrings" is activated in the settings, which is the default. Input is restarted when switching to a different foreground window. You can correct part of the entered shortcut using the Backspace key.
 

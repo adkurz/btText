@@ -13,7 +13,7 @@ from core.database_schema import (
     validate_current_schema,
 )
 from core.events import EventEmitter
-from core.hotstrings import MAX_HOTSTRING_LENGTH
+from core.hotstrings import MAX_HOTSTRING_LENGTH, hotstring_conflicts
 from core.model_errors import (
     CategoryValidationError,
     DataModelError,
@@ -795,7 +795,8 @@ class DataModel:
             snippet.hotstring = snippet.hotstring.strip()
             if not snippet.hotstring:
                 snippet.hotstring = None
-            elif len(snippet.hotstring) > MAX_HOTSTRING_LENGTH:
+                return
+            if len(snippet.hotstring) > MAX_HOTSTRING_LENGTH:
                 raise SnippetValidationError(
                     "snippet_hotstring_too_long",
                     "The hotstring must not exceed {maximum} characters",
@@ -817,6 +818,35 @@ class DataModel:
                     "snippet_hotstring_duplicate",
                     "This hotstring is already assigned to another snippet",
                 )
+            # Moving or editing a legacy snippet can leave its trigger unchanged.
+            if existing_id is None:
+                self._check_hotstring_conflicts(snippet.hotstring, snippet.id)
+
+    def _check_hotstring_conflicts(self, trigger: str, snippet_id: int | None) -> None:
+        """Check both prefix directions, excluding the previous value on edits."""
+        rows = self._connection.execute(
+            "SELECT hotstring, name FROM snippet WHERE hotstring IS NOT NULL "
+            "AND id IS NOT :id AND length(hotstring) BETWEEN 1 AND :maximum "
+            "AND (instr(hotstring, :trigger) = 1 OR instr(:trigger, hotstring) = 1) "
+            "ORDER BY length(hotstring), id",
+            {"id": snippet_id, "trigger": trigger, "maximum": MAX_HOTSTRING_LENGTH},
+        )
+        for row in rows:
+            other = row["hotstring"]
+            conflict = next(hotstring_conflicts({trigger, other}), None)
+            if conflict is None:
+                continue
+            shorter, longer = conflict
+            raise SnippetValidationError(
+                "snippet_hotstring_conflict",
+                "Hotstring {shorter!r} interrupts {longer!r} at {character!r}. "
+                "Snippet {name!r} already uses {other!r}.",
+                shorter=shorter,
+                longer=longer,
+                character=longer[len(shorter)],
+                name=row["name"],
+                other=other,
+            )
 
     @_translate_sqlite_errors
     def add_snippet(self, snippet: Snippet) -> Snippet:

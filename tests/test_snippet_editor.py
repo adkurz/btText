@@ -233,12 +233,22 @@ class SnippetEditorConstructionTestCase(unittest.TestCase):
         cls.app = wx.GetApp() or wx.App(False)
 
     def test_overlong_hotstring_keeps_modal_editor_draft_and_database_unchanged(self):
+        self._check_invalid_hotstring("a" * 257, ("256",))
+
+    def test_hotstring_conflict_identifies_the_existing_snippet_and_both_triggers(self):
+        self._check_invalid_hotstring(";adr-privat", ("Address", ";adr-privat", ";adr"))
+
+    def _check_invalid_hotstring(self, trigger, expected_details):
         for editing in (False, True):
             with self.subTest(editing=editing):
                 model = datamodel.DataModel(EventEmitter(), ":memory:")
                 dialog = None
                 try:
                     category = model.add_category(datamodel.Category("General"))
+                    other = model.add_category(datamodel.Category("Other"))
+                    model.add_snippet(datamodel.Snippet(
+                        "Address", "Private content", other.id, hotstring=";adr",
+                    ))
                     original = (
                         model.add_snippet(
                             datamodel.Snippet(
@@ -255,7 +265,7 @@ class SnippetEditorConstructionTestCase(unittest.TestCase):
                     )
                     dialog.name_input.SetValue("Draft name")
                     dialog.content_input.SetValue("Draft content")
-                    dialog.hotstring_input.SetValue("a" * 257)
+                    dialog.hotstring_input.SetValue(trigger)
                     attempted = []
                     errors = []
 
@@ -281,11 +291,12 @@ class SnippetEditorConstructionTestCase(unittest.TestCase):
                     if errors:
                         raise errors[0]
                     message_box.assert_called_once()
-                    self.assertIn("256", message_box.call_args.args[0])
+                    for detail in expected_details:
+                        self.assertIn(detail, message_box.call_args.args[0])
                     self.assertFalse(dialog._closing_allowed)
                     self.assertEqual(dialog.name_input.GetValue(), "Draft name")
                     self.assertEqual(dialog.content_input.GetValue(), "Draft content")
-                    self.assertEqual(dialog.hotstring_input.GetValue(), "a" * 257)
+                    self.assertEqual(dialog.hotstring_input.GetValue(), trigger)
                     self.assertIs(dialog._snippet, original)
                     self.assertEqual(
                         list(model.get_snippets(category.id)),
