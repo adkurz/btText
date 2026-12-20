@@ -128,6 +128,16 @@ _FORMATTERS: dict[str, ErrorFormatter] = {
     "paste_target_window_activation_failed": lambda parameters: _(
         "The previously active window could not be activated."
     ),
+    # Translators: Another clipboard item replaced the prepared snippet before
+    # manual insertion or hotstring expansion. No keystrokes were sent.
+    "paste_clipboard_changed": lambda parameters: _(
+        "The clipboard contents changed. The snippet was not pasted."
+    ),
+    # Translators: Clipboard access failed before a manual paste or hotstring
+    # expansion, so btText could not verify the prepared snippet.
+    "paste_clipboard_unavailable": lambda parameters: _(
+        "btText could not check the clipboard. The snippet was not pasted."
+    ),
     "database_open_failed": _format_database_open_failed,
     "database_operation_failed": _format_database_operation_failed,
     # Translators: Database-opening error shown when a configured or selected

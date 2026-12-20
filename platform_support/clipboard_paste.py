@@ -172,6 +172,26 @@ class PendingPaste:
         marker = uuid.uuid4().bytes
         return cls(_replace_clipboard(content, marker), marker)
 
+    def require_ownership(self) -> None:
+        """Verify the paste marker after activation, before sending any keys."""
+        try:
+            _open_clipboard()
+            try:
+                owned = self._owns_clipboard()
+            finally:
+                # The target must be able to open the clipboard for Ctrl+V.
+                user32.CloseClipboard()
+        except ClipboardError as error:
+            raise PasteTargetError(
+                "paste_clipboard_unavailable",
+                "The clipboard could not be checked before pasting.",
+            ) from error
+        if not owned:
+            raise PasteTargetError(
+                "paste_clipboard_changed",
+                "The clipboard changed before the snippet could be pasted.",
+            )
+
     def restore_clipboard(self) -> None:
         """Restore every old format unless another app changed the clipboard."""
         # Check the private marker (or a failed replacement's sequence) while
@@ -245,16 +265,19 @@ def paste_text(
         if session is not None
         else PendingPaste.prepare(content)
     )
-    if not windows.activate_window_identity(target):
-        operation_error = PasteTargetError(
-            "paste_target_window_activation_failed",
-            "The previously active window could not be activated.",
-        )
-        restore_after_failure(
-            pending.restore_clipboard, operation_error, pending_paste=pending,
-        )
-        raise operation_error
     try:
+        if not windows.activate_window_identity(target):
+            raise PasteTargetError(
+                "paste_target_window_activation_failed",
+                "The previously active window could not be activated.",
+            )
+        pending.require_ownership()
+        # Opening a busy clipboard can take several attempts.
+        if windows.get_foreground_window() != target.handle:
+            raise PasteTargetError(
+                "paste_target_window_activation_failed",
+                "The previously active window could not be activated.",
+            )
         keyboard_input.send_ctrl_v()
     except Exception as operation_error:
         restore_after_failure(

@@ -14,6 +14,8 @@
 
 - Fixed: If btText temporarily cannot verify that the clipboard still contains the pasted snippet, it keeps the backup and retries the restore. Anything copied in the meantime is preserved.
 
+- Fixed: If the clipboard changes while btText activates the target window, btText cancels the paste and preserves the new clipboard contents. When expanding a hotstring, it also leaves the typed hotstring in place.
+
 ## [v1.3.2] 2026-11-01
 
 - Changed: Tab no longer acts as a hotstring boundary. Tab and Shift+Tab pass through unchanged and reset abbreviation matching, preventing accidental expansion in the next input field.

@@ -80,6 +80,7 @@ def expand_hotstring(
                 "hotstring_target_window_activation_failed",
                 "The active window could not be activated.",
             )
+        pending.require_ownership()
         _require_current(is_target_current or is_current)
         keyboard_input.send_hotstring_replacement(hotstring_length, boundary_key)
     except Exception as operation_error:

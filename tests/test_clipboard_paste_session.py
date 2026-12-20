@@ -56,6 +56,7 @@ class ClipboardPasteSessionTestCase(unittest.TestCase):
         self.enterContext(patch.object(clipboard_paste, "_read_clipboard_bytes", side_effect=self._read))
         self.enterContext(patch.object(clipboard_paste.windows, "matches_window_identity", return_value=True))
         self.enterContext(patch.object(clipboard_paste.windows, "activate_window_identity", return_value=True))
+        self.enterContext(patch.object(clipboard_paste.windows, "get_foreground_window", return_value=TARGET.handle))
         self.enterContext(patch.object(clipboard_paste.keyboard_input, "send_ctrl_v"))
         self.enterContext(patch.object(hotstring_expansion.keyboard_input, "send_hotstring_replacement"))
 
@@ -270,6 +271,82 @@ class ClipboardPasteSessionTestCase(unittest.TestCase):
             return PasteController(
                 Mock(), Mock(), Mock(), Mock(), Mock(), clipboard_session=self.session,
             )
+
+    def test_external_copy_during_activation_prevents_paste_and_hotstring_deletion(self):
+        for kind in ("manual", "hotstring"):
+            for marker in (None, b"another paste"):
+                with self.subTest(kind=kind, marker=marker):
+                    external = {clipboard.CF_UNICODETEXT: "new copy\0".encode("utf-16-le")}
+                    if marker is not None:
+                        external[clipboard_paste._MARKER_FORMAT] = marker
+
+                    def activate(target):
+                        self.assertFalse(self.locked)
+                        self.assertEqual(self._current_text(), "snippet")
+                        self.formats = dict(external)
+                        self.sequence += 1
+                        return True
+
+                    with (
+                        patch.object(clipboard_paste.windows, "activate_window_identity", side_effect=activate),
+                        self.assertRaises(clipboard_paste.PasteTargetError) as raised,
+                    ):
+                        self._paste(kind, "snippet")
+
+                    self.assertEqual(raised.exception.code, "paste_clipboard_changed")
+                    clipboard_paste.keyboard_input.send_ctrl_v.assert_not_called()
+                    hotstring_expansion.keyboard_input.send_hotstring_replacement.assert_not_called()
+                    self.assertFalse(self.locked)
+                    self.assertEqual(self.formats, external)
+                    self.assertEqual(self.session.read_text(), "new copy")
+
+    def test_unreadable_marker_before_input_aborts_and_keeps_recovery_retryable(self):
+        for kind in ("manual", "hotstring"):
+            with self.subTest(kind=kind):
+                with (
+                    patch.object(clipboard_paste, "_read_clipboard_bytes",
+                                 side_effect=clipboard.ClipboardError("read failed")),
+                    self.assertRaises(clipboard_paste.ClipboardRestoreError) as raised,
+                ):
+                    self._paste(kind, "snippet")
+
+                clipboard_paste.keyboard_input.send_ctrl_v.assert_not_called()
+                hotstring_expansion.keyboard_input.send_hotstring_replacement.assert_not_called()
+                self.assertFalse(self.locked)
+                raised.exception.pending_paste.restore_clipboard()
+                self.assertEqual(self.formats, self.original)
+
+    def test_busy_clipboard_after_activation_aborts_and_restores_all_formats(self):
+        def activate(target):
+            self.fail_next_open = True
+            return True
+
+        for kind in ("manual", "hotstring"):
+            with (
+                self.subTest(kind=kind),
+                patch.object(clipboard_paste.windows, "activate_window_identity", side_effect=activate),
+                self.assertRaises(clipboard_paste.PasteTargetError) as raised,
+            ):
+                self._paste(kind, "snippet")
+            self.assertEqual(raised.exception.code, "paste_clipboard_unavailable")
+            clipboard_paste.keyboard_input.send_ctrl_v.assert_not_called()
+            hotstring_expansion.keyboard_input.send_hotstring_replacement.assert_not_called()
+            self.assertEqual(self.formats, self.original)
+            self.assertFalse(self.locked)
+
+    def test_manual_paste_rechecks_foreground_after_clipboard_access(self):
+        def read_marker(format_id):
+            clipboard_paste.windows.get_foreground_window.return_value = TARGET.handle + 1
+            return self._read(format_id)
+
+        with (
+            patch.object(clipboard_paste, "_read_clipboard_bytes", side_effect=read_marker),
+            self.assertRaises(clipboard_paste.PasteTargetError) as raised,
+        ):
+            self._paste("manual", "snippet")
+        self.assertEqual(raised.exception.code, "paste_target_window_activation_failed")
+        clipboard_paste.keyboard_input.send_ctrl_v.assert_not_called()
+        self.assertEqual(self.formats, self.original)
 
     def test_shutdown_restores_all_formats_for_overlapping_manual_and_hotstring_pastes(self):
         for first_kind, second_kind in (("manual", "hotstring"), ("hotstring", "manual")):

@@ -14,6 +14,8 @@
 
 - Behoben: Kann btText nach dem Einfügen vorübergehend nicht prüfen, ob der Textbaustein noch in der Zwischenablage liegt, behält es die Sicherung und versucht die Wiederherstellung erneut. Inzwischen kopierte Inhalte bleiben erhalten.
 
+- Behoben: Wenn sich die Zwischenablage beim Aktivieren des Zielfensters ändert, bricht btText das Einfügen ab. Der neu kopierte Inhalt bleibt erhalten. Bei einer automatischen Erweiterung bleibt auch der eingegebene Hotstring stehen.
+
 ## [v1.3.2] 01.11.2026
 
 - Geändert: Tab ist kein Endezeichen für Hotstrings mehr. Tab und Umschalt+Tab werden unverändert an die Zielanwendung weitergegeben und setzen die Kürzelerkennung zurück, damit im nächsten Eingabefeld keine versehentliche Erweiterung erfolgt.
