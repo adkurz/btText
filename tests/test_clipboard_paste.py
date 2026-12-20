@@ -33,7 +33,7 @@ class PendingPasteTestCase(unittest.TestCase):
         self.enterContext(patch.object(clipboard.user32, "GetClipboardSequenceNumber", return_value=100))
 
     @contextmanager
-    def _restore_retry_scenario(self, *, fail_writes=()):
+    def _restore_retry_scenario(self, *, fail_writes=(), read_only=False):
         original_formats = {
             clipboard.CF_UNICODETEXT: "original\0".encode("utf-16-le"),
             clipboard._HTML_FORMAT: b"original HTML\0",
@@ -54,8 +54,8 @@ class PendingPasteTestCase(unittest.TestCase):
             "fail_empty": False,
         }
 
-        def open_clipboard(*, owner):
-            self.assertEqual(owner, 123)
+        def open_clipboard(*, owner=None):
+            self.assertEqual(owner, None if read_only else 123)
             self.assertFalse(state["locked"])
             state["locked"] = True
 
@@ -63,7 +63,11 @@ class PendingPasteTestCase(unittest.TestCase):
             self.assertTrue(state["locked"])
             state["locked"] = False
 
-        def read_marker(format_id):
+        def format_available(format_id):
+            self.assertTrue(state["locked"])
+            return format_id in state["formats"]
+
+        def get_data(format_id):
             self.assertTrue(state["locked"])
             return state["formats"].get(format_id)
 
@@ -90,7 +94,11 @@ class PendingPasteTestCase(unittest.TestCase):
 
         with (
             patch.object(clipboard_snapshot, "_open_clipboard", side_effect=open_clipboard),
-            patch.object(clipboard_paste, "_read_clipboard_bytes", side_effect=read_marker),
+            patch.object(clipboard.user32, "IsClipboardFormatAvailable", side_effect=format_available),
+            patch.object(clipboard.user32, "GetClipboardData", side_effect=get_data),
+            patch.object(clipboard.kernel32, "GlobalSize", side_effect=len),
+            patch.object(clipboard.kernel32, "GlobalLock", side_effect=lambda data: data),
+            patch.object(clipboard.kernel32, "GlobalUnlock"),
             patch.object(clipboard_snapshot.user32, "GetClipboardSequenceNumber", side_effect=get_sequence),
             patch.object(clipboard_snapshot.user32, "EmptyClipboard", side_effect=empty_clipboard),
             patch.object(clipboard_snapshot, "_set_clipboard_data", side_effect=set_data),
@@ -100,6 +108,59 @@ class PendingPasteTestCase(unittest.TestCase):
                 yield pending, snapshot, state, original_formats
             finally:
                 snapshot.close()
+
+    def test_unreadable_marker_keeps_all_formats_for_retry(self):
+        for library, function in (
+            (clipboard.user32, "GetClipboardData"),
+            (clipboard.kernel32, "GlobalLock"),
+            (clipboard.kernel32, "GlobalSize"),
+        ):
+            with self.subTest(function=function), self._restore_retry_scenario() as scenario:
+                pending, snapshot, state, original_formats = scenario
+                with patch.object(library, function, return_value=0):
+                    with self.assertRaises(clipboard.ClipboardError):
+                        pending.restore_clipboard()
+
+                self.assertFalse(snapshot._closed)
+                self.assertFalse(state["locked"])
+                self.assertEqual(state["empties"], 0)
+                self.assertEqual(state["writes"], 0)
+                pending.restore_clipboard()
+                self.assertTrue(snapshot._closed)
+                self.assertEqual(state["formats"], original_formats)
+
+    def test_unreadable_marker_does_not_expose_temporary_snippet_text(self):
+        with self._restore_retry_scenario(read_only=True) as scenario:
+            pending, snapshot, state, _original_formats = scenario
+            with (
+                patch.object(clipboard.kernel32, "GlobalLock", return_value=None),
+                patch.object(clipboard_snapshot, "_read_open_clipboard_text") as read_live,
+                self.assertRaises(clipboard.ClipboardError),
+            ):
+                pending.read_text()
+
+            read_live.assert_not_called()
+            self.assertFalse(state["locked"])
+            self.assertFalse(snapshot._closed)
+            self.assertEqual(pending.read_text(), "original")
+
+    def test_marker_read_retry_preserves_new_external_copy(self):
+        for marker in (None, b"other!"):
+            with self.subTest(marker=marker), self._restore_retry_scenario() as scenario:
+                pending, snapshot, state, _original_formats = scenario
+                with patch.object(clipboard.user32, "GetClipboardData", return_value=0):
+                    with self.assertRaises(clipboard.ClipboardError):
+                        pending.restore_clipboard()
+
+                external = {clipboard.CF_UNICODETEXT: "new copy\0".encode("utf-16-le")}
+                if marker is not None:
+                    external[clipboard_paste._MARKER_FORMAT] = marker
+                state["formats"] = external.copy()
+                state["sequence"] += 1
+                pending.restore_clipboard()
+                self.assertTrue(snapshot._closed)
+                self.assertEqual(state["empties"], 0)
+                self.assertEqual(state["formats"], external)
 
     def test_restore_retries_empty_and_partial_writes_without_losing_formats(self):
         for failed_write in (1, 2, 3):

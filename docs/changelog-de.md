@@ -12,6 +12,8 @@
 
 - Behoben: Gelöschte Hotstrings werden auch dann nicht mehr erweitert, wenn das Neuladen fehlschlägt. In diesem Fall zeigt btText eine Fehlermeldung an und setzt die automatische Erweiterung aus, bis die Hotstrings wieder geladen werden können.
 
+- Behoben: Kann btText nach dem Einfügen vorübergehend nicht prüfen, ob der Textbaustein noch in der Zwischenablage liegt, behält es die Sicherung und versucht die Wiederherstellung erneut. Inzwischen kopierte Inhalte bleiben erhalten.
+
 ## [v1.3.2] 01.11.2026
 
 - Geändert: Tab ist kein Endezeichen für Hotstrings mehr. Tab und Umschalt+Tab werden unverändert an die Zielanwendung weitergegeben und setzen die Kürzelerkennung zurück, damit im nächsten Eingabefeld keine versehentliche Erweiterung erfolgt.

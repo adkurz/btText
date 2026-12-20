@@ -12,6 +12,8 @@
 
 - Fixed: Deleted hotstrings no longer expand if a reload fails. In this case, btText displays an error message and pauses automatic expansion until it can reload the hotstrings.
 
+- Fixed: If btText temporarily cannot verify that the clipboard still contains the pasted snippet, it keeps the backup and retries the restore. Anything copied in the meantime is preserved.
+
 ## [v1.3.2] 2026-11-01
 
 - Changed: Tab no longer acts as a hotstring boundary. Tab and Shift+Tab pass through unchanged and reset abbreviation matching, preventing accidental expansion in the next input field.

@@ -72,17 +72,22 @@ if not _MARKER_FORMAT:
 
 
 def _read_clipboard_bytes(format_id: int) -> bytes | None:
-    """Read a global-memory clipboard format while the clipboard is open."""
+    """Read an open clipboard format, returning None only when it is absent."""
     if not user32.IsClipboardFormatAvailable(format_id):
         return None
+    # An unreadable marker leaves ownership unknown. Raise so the caller
+    # retains the snapshot and checks ownership again on the next attempt.
     handle = user32.GetClipboardData(format_id)
     if not handle:
-        return None
+        raise ClipboardError("A clipboard format could not be read.")
+    size = kernel32.GlobalSize(handle)
+    if not size:
+        raise ClipboardError("A clipboard memory block could not be measured.")
     pointer = kernel32.GlobalLock(handle)
     if not pointer:
-        return None
+        raise ClipboardError("A clipboard memory block could not be accessed.")
     try:
-        return ctypes.string_at(pointer, kernel32.GlobalSize(handle))
+        return ctypes.string_at(pointer, size)
     finally:
         kernel32.GlobalUnlock(handle)
 
