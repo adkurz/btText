@@ -219,9 +219,9 @@ class KeyboardHookSmokeTestCase(unittest.TestCase):
         self.assertEqual(hook._handle, 123)
         self.assertEqual(hook._hook_installed_at, 10)
 
-    def test_idle_time_uses_session_last_input_tick(self):
+    def _is_idle_at(self, last_input: int, now: int) -> bool:
         def populate_last_input(info_pointer):
-            info_pointer._obj.dwTime = 8_000
+            info_pointer._obj.dwTime = last_input
             return True
 
         with (
@@ -233,10 +233,24 @@ class KeyboardHookSmokeTestCase(unittest.TestCase):
             patch.object(
                 hotstrings.kernel32,
                 "GetTickCount64",
-                return_value=9_000,
+                return_value=now,
             ),
         ):
-            self.assertTrue(KeyboardHook._is_user_input_idle())
+            return KeyboardHook._is_user_input_idle()
+
+    def test_idle_time_uses_session_last_input_tick(self):
+        self.assertTrue(self._is_idle_at(8_000, 9_000))
+
+    def test_recent_input_before_tick_wrap_defers_refresh(self):
+        self.assertFalse(self._is_idle_at(8_000, 8_999))
+
+    def test_idle_threshold_spans_tick_wrap(self):
+        wrap = 1 << 32
+        self.assertFalse(self._is_idle_at(wrap - 500, wrap + 499))
+        self.assertTrue(self._is_idle_at(wrap - 500, wrap + 500))
+
+    def test_recent_input_after_tick_wrap_defers_refresh(self):
+        self.assertFalse(self._is_idle_at(50, (1 << 32) + 60))
 
     def test_focused_child_change_discards_partial_hotstring(self):
         hook = KeyboardHook(lambda snippet, key, checkpoint: False)

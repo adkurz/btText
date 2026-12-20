@@ -515,7 +515,8 @@ class KeyboardHook:
         if not user32.GetLastInputInfo(ctypes.byref(info)):
             logger.warning("Could not query user input idle time")
             return False
-        elapsed_ms = int(kernel32.GetTickCount64()) - int(info.dwTime)
+        # LASTINPUTINFO.dwTime wraps every 2**32 milliseconds.
+        elapsed_ms = (int(kernel32.GetTickCount64()) - int(info.dwTime)) & 0xFFFFFFFF
         return elapsed_ms >= HOOK_REFRESH_IDLE_SECONDS * 1_000
 
     def _hook_callback(self, code, message, data):
