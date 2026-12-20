@@ -194,6 +194,14 @@ class HotstringController:
             self._hook.is_current, checkpoint, allow_own_foreground=True,
         )
         is_target_current = partial(self._hook.is_current, checkpoint)
+        # Text boundaries already reached the application. Only Enter was
+        # swallowed because it can submit the current input immediately.
+        enter = boundary_key == hotstrings.VK_RETURN
+        typed_length = len(snippet.hotstring or "") + int(not enter)
+        restore_input = partial(
+            self._restore_unexpanded_input, target, enter, checkpoint, is_current,
+            is_target_current,
+        )
         try:
             rendered = self._render_snippet(
                 snippet.content,
@@ -202,38 +210,34 @@ class HotstringController:
                 on_input_requested=partial(self._hook.begin_input, checkpoint),
             )
         except VariableRenderingCancelled:
-            self._replay_suppressed_boundary(
-                target, boundary_key, checkpoint, is_current, is_target_current,
-            )
+            restore_input()
             return
         except VariableError as error:
-            self._replay_suppressed_boundary(
-                target, boundary_key, checkpoint, is_current, is_target_current,
-            )
+            restore_input()
             show_variable_error(self._parent, error)
             return
         pending = None
+        # Some editors trim trailing spaces on paste. Replay the boundary
+        # after Ctrl+V in the same input batch, outside all clipboard formats.
         content = render_clipboard_content(rendered, snippet.markdown_enabled)
+        replay_key = boundary_key if settings.preserve_hotstring_boundary else None
         try:
             pending = hotstring_expansion.expand_hotstring(
                 target,
                 content,
-                len(snippet.hotstring or ""),
-                boundary_key if settings.preserve_hotstring_boundary else None,
+                typed_length,
+                replay_key,
                 session=self._clipboard_session,
                 is_current=is_current,
                 is_target_current=is_target_current,
                 target_focus=(
                     checkpoint.context[1] if checkpoint.interactive.is_set() else None
                 ),
+                on_prepare_failure=restore_input,
             )
             if content.cursor_offset_from_end is not None and is_target_current():
-                boundary_offset = int(
-                    settings.preserve_hotstring_boundary
-                    and boundary_key is not None
-                )
                 keyboard_input.move_cursor_left(
-                    content.cursor_offset_from_end + boundary_offset
+                    content.cursor_offset_from_end + int(replay_key is not None)
                 )
         except HotstringExpansionCancelled:
             return
@@ -250,24 +254,29 @@ class HotstringController:
         if settings.notify_hotstring_expansion:
             self._notify_expansion(snippet)
 
-    def _replay_suppressed_boundary(
+    def _restore_unexpanded_input(
         self,
         target: windows.WindowIdentity,
-        boundary_key: keyboard_input.BoundaryInput,
+        enter: bool,
         checkpoint: hotstrings.InputCheckpoint,
         is_current: Callable[[], bool],
         is_target_current: Callable[[], bool],
     ) -> None:
-        """Restore a boundary consumed before variable rendering completed."""
+        """Return focus after a prompt without duplicating native text."""
+        interactive = checkpoint.interactive.is_set()
+        if not enter and not interactive:
+            return
+
+        def safe_target() -> bool:
+            return is_target_current() and not checkpoint.external_input.is_set()
+
         try:
             hotstring_expansion.replay_suppressed_boundary(
                 target,
-                boundary_key,
-                is_current=is_current,
-                is_target_current=is_target_current,
-                target_focus=(
-                    checkpoint.context[1] if checkpoint.interactive.is_set() else None
-                ),
+                hotstrings.VK_RETURN if enter else None,
+                is_current=is_current if interactive else is_target_current,
+                is_target_current=safe_target,
+                target_focus=checkpoint.context[1] if interactive else None,
             )
         except HotstringExpansionCancelled:
             return

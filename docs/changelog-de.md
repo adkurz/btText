@@ -16,6 +16,8 @@
 
 - Behoben: Wenn sich die Zwischenablage beim Aktivieren des Zielfensters ändert, bricht btText das Einfügen ab. Der neu kopierte Inhalt bleibt erhalten. Bei einer automatischen Erweiterung bleibt auch der eingegebene Hotstring stehen.
 
+- Behoben: Wenn nach einem Hotstring schnell weitergetippt oder eine Variablenabfrage abgebrochen wird, bleibt das eingegebene Leerzeichen oder Satzzeichen erhalten. Das Drücken der Umschalttaste allein bricht die Erweiterung nicht mehr ab.
+
 ## [v1.3.2] 01.11.2026
 
 - Geändert: Tab ist kein Endezeichen für Hotstrings mehr. Tab und Umschalt+Tab werden unverändert an die Zielanwendung weitergegeben und setzen die Kürzelerkennung zurück, damit im nächsten Eingabefeld keine versehentliche Erweiterung erfolgt.

@@ -1,14 +1,20 @@
 """Explicit paste/input chords must not inherit physically held modifiers."""
 
 import ctypes
+from itertools import product
 import time
 import unittest
 from unittest.mock import patch
 
 import wx
 
-from platform_support import clipboard, hotstring_expansion, keyboard_input, windows
+from core.app_settings import AppSettings
+from core.datamodel import Snippet
+from core.events import EventEmitter
+from core.variables import RenderedSnippet
+from platform_support import clipboard, hotstrings, keyboard_input, windows
 from platform_support.clipboard_paste import ClipboardPasteSession
+from ui.hotstring_controller import HotstringController
 
 
 MODIFIERS = (0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5)
@@ -97,14 +103,15 @@ class NativePasteModifierTestCase(unittest.TestCase):
     def setUpClass(cls):
         cls.app = wx.GetApp() or wx.App(False)
 
-    def test_question_mark_pastes_with_left_and_right_shift_still_held(self):
+    def test_space_and_question_mark_replay_with_left_and_right_shift_held(self):
         if any(keyboard_input.user32.GetAsyncKeyState(key) & 0x8000 for key in MODIFIERS + (0x5B, 0x5C)):
             self.skipTest("Native modifier test requires no physical modifier keys held")
         for rich in (False, True):
-            for shift in (0xA0, 0xA1):
-                with self.subTest(rich=rich, shift=shift):
+            for shift, boundary in product((0xA0, 0xA1), ("?", hotstrings.VK_SPACE)):
+                with self.subTest(rich=rich, shift=shift, boundary=boundary):
+                    character = " " if boundary == hotstrings.VK_SPACE else boundary
                     target = wx.Dialog(None, title="Held-Shift hotstring paste regression")
-                    field = wx.TextCtrl(target, value="__test",
+                    field = wx.TextCtrl(target, value="Before __test" + character,
                         style=wx.TE_MULTILINE | (wx.TE_RICH2 if rich else 0))
                     layout = wx.BoxSizer(wx.VERTICAL)
                     layout.Add(field)
@@ -122,19 +129,19 @@ class NativePasteModifierTestCase(unittest.TestCase):
                         # Keep ambient typing out of this owned fixture. All
                         # keys relevant to deletion, paste and replay still
                         # reach the native control and its normal handlers.
-                        if event.GetRawKeyCode() not in (8, 16, 17, 86, 0xA0, 0xA1, 0xE7):
+                        if event.GetRawKeyCode() not in (8, 16, 17, 32, 86, 0xA0, 0xA1, 0xE7):
                             return
                         if event.GetRawKeyCode() == keyboard_input.VK_V:
                             chords.append((event.ControlDown(), event.ShiftDown(), event.AltDown()))
                         event.Skip()
                     field.Bind(wx.EVT_KEY_DOWN, observe)
                     def observe_character(event):
-                        if event.GetKeyCode() in (8, 22, ord("?")):
+                        if event.GetKeyCode() in (8, 22, ord(character)):
                             event.Skip()
                     field.Bind(wx.EVT_CHAR, observe_character)
                     def finish():
                         try:
-                            self.assertEqual(field.GetValue(), "Expanded?")
+                            self.assertEqual(field.GetValue(), "Before Expanded" + character)
                             self.assertEqual(chords, [(True, False, False)])
                             self.assertTrue(keyboard_input.user32.GetAsyncKeyState(shift) & 0x8000)
                         except BaseException as error:
@@ -144,12 +151,26 @@ class NativePasteModifierTestCase(unittest.TestCase):
                         try:
                             self.assertEqual(windows.get_foreground_window(), target.GetHandle())
                             self.assertTrue(keyboard_input.user32.GetAsyncKeyState(shift) & 0x8000)
-                            # Exercise actual clipboard capture, publication,
-                            # activation, deletion, Ctrl+V and Unicode replay.
-                            pending.append(hotstring_expansion.expand_hotstring(
-                                windows.get_window_identity(target.GetHandle()),
-                                "Expanded", 6, "?", session=ClipboardPasteSession(),
-                            ))
+                            # Remove the typed boundary and replay it after
+                            # pasting the snippet, even with Shift held.
+                            session = ClipboardPasteSession()
+                            controller = HotstringController(
+                                target, EventEmitter(), None, AppSettings,
+                                pending.append, self.fail,
+                                lambda text, *args, **kwargs: RenderedSnippet(text),
+                                clipboard_session=session,
+                            )
+                            checkpoint = hotstrings.InputCheckpoint(
+                                controller._hook._get_input_context(),
+                            )
+                            with patch.object(controller, "_show_hotstring_error", self.fail):
+                                controller._expand(
+                                    windows.get_window_identity(target.GetHandle()),
+                                    Snippet("Test", "Expanded", 1, hotstring="__test"),
+                                    boundary, checkpoint,
+                                )
+                            self.assertEqual(len(pending), 1)
+                            self.assertEqual(clipboard.read_text(), "Expanded")
                             timers.append(wx.CallLater(80, finish))
                         except BaseException as error:
                             errors.append(error)

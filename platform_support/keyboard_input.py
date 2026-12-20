@@ -16,8 +16,8 @@ VK_LEFT = 0x25
 VK_V = 0x56
 INPUT_MARKER = secrets.randbits(ctypes.sizeof(ctypes.c_size_t) * 8) or 1
 
-# Text boundaries retain the translated character; control boundaries retain
-# their native key action (Space, Enter, or Tab).
+# Replay punctuation as the translated character and Space and Enter as
+# virtual keys after the paste.
 BoundaryInput = int | str
 
 _MODIFIER_KEYS = (

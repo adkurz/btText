@@ -400,7 +400,7 @@ class KeyboardHookSmokeTestCase(unittest.TestCase):
             },
         )
         self.assertEqual(matches, [(snippet, hotstrings.VK_SPACE)])
-        self.assertEqual(result, 1)
+        self.assertEqual(result, 0)
 
     def test_all_modifier_events_bypass_matcher_lock_and_are_forwarded(self):
         modifier_keys = (

@@ -250,6 +250,8 @@ Inhalt:   Musterstraße 12, 12345 Musterstadt
 
 Wenn Sie in einem anderen Windows-Programm `;addr` und anschließend ein Leerzeichen, `Eingabe` oder ein Satzzeichen tippen, ersetzt btText das Kürzel durch den gespeicherten Inhalt. `Tab` und `Umschalt`+`Tab` lösen keine Erweiterung aus und bleiben für den Wechsel zwischen Eingabefeldern verfügbar.
 
+Wenn Sie vor der Erweiterung schon weitertippen, bleiben das Kürzel, das Leerzeichen oder Satzzeichen und der nachfolgende Text stehen. Auch wenn Sie eine Variablenabfrage abbrechen, bleibt ein getipptes Leerzeichen oder Satzzeichen erhalten.
+
 ### Hotstrings einrichten
 
 1. Öffnen Sie den Textbaustein mit `F2` oder legen Sie einen neuen an.
@@ -271,7 +273,7 @@ btText überwacht die Tastatur nur, wenn Hotstrings in den Einstellungen aktivie
 ### Hotstrings
 
 - **Hotstrings aktivieren**: Schaltet die automatische Überwachung ein oder aus.
-- **Endezeichen nach der Erweiterung erhalten**: Gibt das auslösende Leerzeichen, `Eingabe` oder Satzzeichen nach dem eingefügten Text wieder aus. Deaktivieren Sie die Option, wenn das Endezeichen nicht übernommen werden soll.
+- **Endezeichen nach der Erweiterung erhalten**: Nach dem Einfügen des Textbausteins sendet btText das auslösende Leerzeichen, Satzzeichen oder die Taste `Eingabe` als Tastendruck. In einem Chat kann `Eingabe` die Nachricht sofort abschicken. Deaktivieren Sie die Option, wenn das Endezeichen bei erfolgreicher Erweiterung entfallen soll.
 - **Nach der Erweiterung eine Windows-Benachrichtigung anzeigen**: Zeigt nach erfolgreicher Erweiterung eine Benachrichtigung im Windows-Infobereich an.
 - **Nach der Erweiterung einen Sound abspielen**: Spielt nach einer erfolgreichen Erweiterung eine akustische Bestätigung ab. Diese Einstellung ist standardmäßig deaktiviert.
 

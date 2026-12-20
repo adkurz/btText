@@ -9,6 +9,7 @@ import wx
 from core.app_settings import AppSettings
 from core.datamodel import Snippet
 from core.events import EventEmitter
+from core.rich_text import render_clipboard_content
 from core.variables import RenderedSnippet, UnknownVariableError, VariableRenderingCancelled
 from platform_support import clipboard, hotstrings, keyboard_input, windows
 from ui.hotstring_controller import HotstringController
@@ -19,7 +20,25 @@ CONTEXT = (42, 43, 44)
 
 
 class CapturedBoundaryTestCase(unittest.TestCase):
-    def test_hook_captures_punctuation_but_keeps_native_control_keys(self):
+    def test_consumed_space_is_not_counted_as_inserted_text(self):
+        matched = Mock(return_value=True)
+        hook = hotstrings.KeyboardHook(matched)
+        hook.update({"x": object()})
+        hook._input_context = CONTEXT
+        hook._matcher.character("x")
+        event = hotstrings.KBDLLHOOKSTRUCT(hotstrings.VK_SPACE, 0, 0, 0, 0)
+        with (
+            patch.object(hook, "_get_input_context", return_value=CONTEXT),
+            patch.object(hook, "_translate", return_value=" "),
+            patch.object(hook, "_is_key_down", return_value=False),
+            patch.object(hotstrings.user32, "CallNextHookEx", return_value=1) as forward,
+        ):
+            result = hook._hook_callback(0, hotstrings.WM_KEYDOWN, ctypes.addressof(event))
+        self.assertEqual(result, 1)
+        forward.assert_called_once()
+        matched.assert_not_called()
+
+    def test_hook_forwards_text_and_only_suppresses_enter(self):
         cases = (
             (0xBC, ";", True, False, ";"),
             (0xBE, ":", True, False, ":"),
@@ -46,7 +65,7 @@ class CapturedBoundaryTestCase(unittest.TestCase):
                     patch.object(hotstrings.user32, "CallNextHookEx", return_value=0),
                 ):
                     result = hook._hook_callback(0, hotstrings.WM_KEYDOWN, ctypes.addressof(event))
-                self.assertEqual(result, 1)
+                self.assertEqual(result, int(key == hotstrings.VK_RETURN))
                 matched.assert_called_once_with(snippet, expected, ANY)
                 self.assertEqual(matched.call_args.args[2].context, CONTEXT)
 
@@ -94,6 +113,103 @@ class CapturedBoundaryTestCase(unittest.TestCase):
 
 
 class BoundaryControllerTestCase(unittest.TestCase):
+    def test_preserved_boundary_is_sent_once_after_ctrl_v_and_never_pasted(self):
+        for boundary in (hotstrings.VK_SPACE, "?", hotstrings.VK_RETURN):
+            for preserve in (False, True):
+                with (
+                    self.subTest(boundary=boundary, preserve=preserve),
+                    patch("ui.hotstring_controller.hotstrings.KeyboardHook"),
+                    patch.object(windows, "matches_window_identity", return_value=True),
+                    patch.object(windows, "activate_window_identity", return_value=True),
+                    patch.object(keyboard_input, "_send_inputs") as send,
+                ):
+                    session = Mock()
+                    controller = HotstringController(
+                        Mock(), EventEmitter(), Mock(),
+                        lambda: AppSettings(preserve_hotstring_boundary=preserve),
+                        Mock(), Mock(), Mock(return_value=RenderedSnippet("Expanded")),
+                        clipboard_session=session,
+                    )
+                    controller._expand(
+                        TARGET, Snippet("Test", "Expanded", 1, hotstring="x"),
+                        boundary, hotstrings.InputCheckpoint(CONTEXT),
+                    )
+                    enter = boundary == hotstrings.VK_RETURN
+                    self.assertEqual(session.prepare.call_args.args[0].plain_text, "Expanded")
+                    send.assert_called_once()
+                    keys = [(v.ki.wVk, v.ki.dwFlags) for v in send.call_args.args[0]]
+                    expected = [(8, 0), (8, 2)] * (1 if enter else 2)
+                    expected += [(17, 0), (86, 0), (86, 2), (17, 2)]
+                    if preserve and isinstance(boundary, int):
+                        expected += [(boundary, 0), (boundary, 2)]
+                    elif preserve:
+                        expected += [(0, 4), (0, 6)]
+                        self.assertEqual(
+                            [v.ki.wScan for v in send.call_args.args[0][-2:]],
+                            [ord(boundary)] * 2,
+                        )
+                    self.assertEqual(keys, expected)
+
+    def test_markdown_clipboard_formats_are_independent_of_boundary(self):
+        rendered = RenderedSnippet("**Expanded**")
+        expected = render_clipboard_content(rendered, True)
+        for boundary in (hotstrings.VK_SPACE, "*", "…", hotstrings.VK_RETURN):
+            with (
+                self.subTest(boundary=boundary),
+                patch("ui.hotstring_controller.hotstrings.KeyboardHook"),
+                patch.object(windows, "matches_window_identity", return_value=True),
+                patch.object(windows, "activate_window_identity", return_value=True),
+                patch.object(keyboard_input, "send_hotstring_replacement") as replace,
+            ):
+                session = Mock()
+                controller = HotstringController(
+                    Mock(), EventEmitter(), Mock(), AppSettings, Mock(), Mock(),
+                    Mock(return_value=rendered), clipboard_session=session,
+                )
+                snippet = Snippet("Test", rendered.text, 1, hotstring="x", markdown_enabled=True)
+                controller._expand(TARGET, snippet, boundary, hotstrings.InputCheckpoint(CONTEXT))
+                session.prepare.assert_called_once_with(expected)
+                replace.assert_called_once_with(1 if boundary == hotstrings.VK_RETURN else 2, boundary)
+
+    def test_failed_preparation_restores_only_enter_and_never_retries_partial_input(self):
+        for boundary, failure in ((" ", "busy"), (";", "busy"), (13, "busy"),
+                                  (13, "stale"), (13, "partial")):
+            with (
+                self.subTest(boundary=boundary, failure=failure),
+                patch.object(windows, "matches_window_identity", return_value=True),
+                patch.object(windows, "activate_window_identity", return_value=True),
+                patch.object(keyboard_input, "send_boundary") as replay,
+                patch.object(keyboard_input, "send_hotstring_replacement") as replace,
+            ):
+                session = Mock()
+                checkpoint = hotstrings.InputCheckpoint(CONTEXT)
+                def unavailable(content):
+                    if failure == "stale":
+                        checkpoint.cancelled.set()
+                    raise clipboard.ClipboardError("busy")
+                if failure == "partial":
+                    replace.side_effect = clipboard.ClipboardError("partial")
+                else:
+                    session.prepare.side_effect = unavailable
+                controller = HotstringController(
+                    Mock(), EventEmitter(), Mock(), AppSettings, Mock(), Mock(),
+                    Mock(return_value=RenderedSnippet("Expanded")), clipboard_session=session,
+                )
+                with (
+                    patch.object(controller._hook, "_get_foreground_window", return_value=42),
+                    patch.object(controller._hook, "_get_input_context", return_value=CONTEXT),
+                    patch.object(controller, "_show_hotstring_error") as error,
+                ):
+                    controller._expand(
+                        TARGET, Snippet("Test", "Expanded", 1, hotstring="x"), boundary, checkpoint,
+                    )
+                error.assert_called_once()
+                self.assertEqual(replace.called, failure == "partial")
+                if failure == "busy" and boundary == hotstrings.VK_RETURN:
+                    replay.assert_called_once_with(hotstrings.VK_RETURN)
+                else:
+                    replay.assert_not_called()
+
     def test_success_cancel_and_render_error_retain_original_character(self):
         for outcome in ("success", "cancel", "error"):
             for preserve in (False, True):
@@ -119,12 +235,13 @@ class BoundaryControllerTestCase(unittest.TestCase):
                         controller._expand(TARGET, Snippet("Test", "{{input:Name}}", 1, hotstring="x"),
                             ";", hotstrings.InputCheckpoint(CONTEXT))
                     if outcome == "success":
-                        replace.assert_called_once_with(1, ";" if preserve else None)
+                        replace.assert_called_once_with(2, ";" if preserve else None)
+                        content = controller._clipboard_session.prepare.call_args.args[0]
+                        self.assertEqual(content.plain_text, "Expanded")
                         replay.assert_not_called()
                     else:
-                        # Cancellation/error must replay the suppressed original,
-                        # even when successful expansions would discard it.
-                        replay.assert_called_once_with(";")
+                        controller._clipboard_session.prepare.assert_not_called()
+                        replay.assert_not_called()
                         replace.assert_not_called()
                     self.assertEqual(show_error.called, outcome == "error")
 

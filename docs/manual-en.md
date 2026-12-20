@@ -249,6 +249,8 @@ Content:   Musterstraße 12, 12345 Musterstadt
 
 When you type `;addr` followed by a space, `Enter`, or a punctuation mark in another Windows program, btText replaces the shortcut with the stored content. `Tab` and `Shift`+`Tab` do not trigger expansion and remain available for moving between input fields.
 
+If you continue typing before expansion starts, the shortcut, the space or punctuation mark, and the text that follows stay in place. Cancelling a variable prompt also leaves the space or punctuation mark you typed in place.
+
 ### Setting up Hotstrings
 
 1. Open the text snippet with `F2` or create a new one.
@@ -271,7 +273,7 @@ btText only monitors the keyboard if "Enable hotstrings" is activated in the set
 ### Hotstrings
 
 - **Enable hotstrings** (Hotstrings aktivieren): Turns automatic monitoring on or off.
-- **Retain end character after expansion** (Endezeichen nach der Erweiterung erhalten): Re-outputs the triggering space, `Enter`, or punctuation mark after the inserted text. Deactivate this option if the end character should not be included.
+- **Retain end character after expansion** (Endezeichen nach der Erweiterung erhalten): After pasting the snippet, btText sends the triggering space, punctuation mark, or `Enter` as a keystroke. In a chat, `Enter` can send the message immediately. Turn this option off to omit the end character on successful expansion.
 - **Show Windows notification after expansion** (Nach der Erweiterung eine Windows-Benachrichtigung anzeigen): Displays a notification in the Windows system tray after successful expansion.
 - **Play a sound after expansion** (Nach der Erweiterung einen Sound abspielen): Plays an audible confirmation after a successful expansion. This setting is disabled by default.
 

@@ -263,8 +263,8 @@ class HotstringControllerTestCase(unittest.TestCase):
         controller._expand(TARGET, snippet, 32, CHECKPOINT)
 
         expand_hotstring.assert_called_once_with(
-            TARGET, ClipboardContent("Hello"), 5, 32,
-            session=controller._clipboard_session,
+            TARGET, ClipboardContent("Hello"), 6, hotstrings.VK_SPACE,
+            session=controller._clipboard_session, on_prepare_failure=ANY,
             is_current=ANY, is_target_current=ANY, target_focus=None,
         )
         schedule_restore.assert_called_once_with(pending)
@@ -340,9 +340,9 @@ class HotstringControllerTestCase(unittest.TestCase):
         expand_hotstring.assert_called_once_with(
             TARGET,
             ClipboardContent("Today is 6. August 2026."),
-            5,
-            32,
-            session=controller._clipboard_session,
+            6,
+            hotstrings.VK_SPACE,
+            session=controller._clipboard_session, on_prepare_failure=ANY,
             is_current=ANY, is_target_current=ANY, target_focus=None,
         )
 
@@ -411,10 +411,10 @@ class HotstringControllerTestCase(unittest.TestCase):
             hotstring="broken",
         )
 
-        controller._expand(TARGET, snippet, 32, CHECKPOINT)
+        controller._expand(TARGET, snippet, hotstrings.VK_RETURN, CHECKPOINT)
 
         expand_hotstring.assert_not_called()
-        replay_boundary.assert_called_once_with(TARGET, 32, is_current=ANY, is_target_current=ANY, target_focus=None)
+        replay_boundary.assert_called_once_with(TARGET, hotstrings.VK_RETURN, is_current=ANY, is_target_current=ANY, target_focus=None)
         show_error.assert_called_once()
 
     @patch("ui.hotstring_controller.show_variable_error")
@@ -444,10 +444,10 @@ class HotstringControllerTestCase(unittest.TestCase):
             hotstring="customer",
         )
 
-        controller._expand(TARGET, snippet, 32, CHECKPOINT)
+        controller._expand(TARGET, snippet, hotstrings.VK_RETURN, CHECKPOINT)
 
         expand_hotstring.assert_not_called()
-        replay_boundary.assert_called_once_with(TARGET, 32, is_current=ANY, is_target_current=ANY, target_focus=None)
+        replay_boundary.assert_called_once_with(TARGET, hotstrings.VK_RETURN, is_current=ANY, is_target_current=ANY, target_focus=None)
         show_error.assert_not_called()
 
     @patch("ui.hotstring_controller.wx.MessageBox")
@@ -485,9 +485,9 @@ class HotstringControllerTestCase(unittest.TestCase):
             hotstring="customer",
         )
 
-        controller._expand(TARGET, snippet, 32, CHECKPOINT)
+        controller._expand(TARGET, snippet, hotstrings.VK_RETURN, CHECKPOINT)
 
-        replay_boundary.assert_called_once_with(TARGET, 32, is_current=ANY, is_target_current=ANY, target_focus=None)
+        replay_boundary.assert_called_once_with(TARGET, hotstrings.VK_RETURN, is_current=ANY, is_target_current=ANY, target_focus=None)
         format_user_error.assert_called_once_with(error)
         message_box.assert_called_once()
 

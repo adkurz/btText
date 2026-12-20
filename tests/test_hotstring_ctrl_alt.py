@@ -39,7 +39,7 @@ class CtrlAltTextTestCase(unittest.TestCase):
             # Leave the hook thread's keyboard snapshot empty. Translation
             # must use the modifiers supplied for the observed physical input.
             patch.object(hotstrings.user32, "GetKeyboardState", return_value=True),
-            patch.object(hotstrings.user32, "CallNextHookEx", return_value=37),
+            patch.object(hotstrings.user32, "CallNextHookEx", return_value=37) as forward,
         ):
             first = hotstrings.KBDLLHOOKSTRUCT(ord("X"), 0x2D, 0, 0, 0)
             with patch.object(hotstrings.user32, "GetAsyncKeyState", return_value=0):
@@ -50,10 +50,12 @@ class CtrlAltTextTestCase(unittest.TestCase):
                 self.assertEqual(hook._hook_callback(
                     0, hotstrings.WM_KEYDOWN, ctypes.addressof(event),
                 ), 37)
+            forward.return_value = 0
             event = hotstrings.KBDLLHOOKSTRUCT(key, scan, flags, 0, 0)
             result = hook._hook_callback(
                 0, hotstrings.WM_KEYDOWN, ctypes.addressof(event),
             )
+            forward.assert_called_with(None, 0, hotstrings.WM_KEYDOWN, ctypes.addressof(event))
         return result, matched, snippet, hook
 
     def test_german_backslash_ends_hotstring_with_ctrl_alt_or_altgr(self):
@@ -65,7 +67,7 @@ class CtrlAltTextTestCase(unittest.TestCase):
                         result, matched, snippet, hook = self.dispatch(
                             layout, (control, alt), 0xDB, 0x0C, flags,
                         )
-                        self.assertEqual(result, 1)
+                        self.assertEqual(result, 0)
                         matched.assert_called_once()
                         self.assertEqual(matched.call_args.args[:2], (snippet, "\\"))
                         self.assertFalse(matched.call_args.args[2].cancelled.is_set())
@@ -86,7 +88,7 @@ class CtrlAltTextTestCase(unittest.TestCase):
                     layout, (hotstrings.VK_LCONTROL, hotstrings.VK_LMENU),
                     key, scan, hotstrings.LLKHF_ALTDOWN,
                 )
-                self.assertEqual(result, 1)
+                self.assertEqual(result, 0)
                 self.assertEqual(matched.call_args.args[:2], (snippet, expected))
 
     def test_ctrl_alt_shortcuts_are_forwarded_and_clear_partial_input(self):
@@ -99,7 +101,7 @@ class CtrlAltTextTestCase(unittest.TestCase):
                         layout, (hotstrings.VK_LCONTROL, hotstrings.VK_LMENU),
                         key, flags=hotstrings.LLKHF_ALTDOWN,
                     )
-                    self.assertEqual(result, 37)
+                    self.assertEqual(result, 0)
                     matched.assert_not_called()
                     self.assertEqual(hook._matcher._buffer, "")
 
@@ -109,7 +111,7 @@ class CtrlAltTextTestCase(unittest.TestCase):
             (hotstrings.VK_LCONTROL, hotstrings.VK_LMENU), 0xDB, 0x0C,
             hotstrings.LLKHF_ALTDOWN,
         )
-        self.assertEqual(result, 37)
+        self.assertEqual(result, 0)
         matched.assert_not_called()
         self.assertEqual(hook._matcher._buffer, "")
 
@@ -124,7 +126,7 @@ class CtrlAltTextTestCase(unittest.TestCase):
                         456, (hotstrings.VK_LCONTROL, hotstrings.VK_LMENU),
                         ord("C"), flags=hotstrings.LLKHF_ALTDOWN,
                     )
-                self.assertEqual(result, 37)
+                self.assertEqual(result, 0)
                 matched.assert_not_called()
                 self.assertEqual(hook._matcher._buffer, "")
 
@@ -134,7 +136,7 @@ class CtrlAltTextTestCase(unittest.TestCase):
             (hotstrings.VK_LCONTROL, hotstrings.VK_LMENU, hotstrings.VK_LWIN),
             0xDB, 0x0C, hotstrings.LLKHF_ALTDOWN,
         )
-        self.assertEqual(result, 37)
+        self.assertEqual(result, 0)
         matched.assert_not_called()
         self.assertEqual(hook._matcher._buffer, "")
 

@@ -121,6 +121,7 @@ class InputCheckpoint:
     context: tuple[int | None, int | None, int | None]
     cancelled: threading.Event = field(default_factory=threading.Event)
     interactive: threading.Event = field(default_factory=threading.Event)
+    external_input: threading.Event = field(default_factory=threading.Event)
 
 
 HOOKPROC = ctypes.WINFUNCTYPE(
@@ -234,12 +235,16 @@ class KeyboardHook:
         self._mouse_callback_ref = HOOKPROC(self._mouse_callback)
 
     def _cancel_pending(self, *, input_changed: bool = False) -> None:
-        """Cancel lifecycle changes; observe input only outside a prompt."""
+        """Invalidate stale work and track external activity during prompts."""
         checkpoint = self._pending_checkpoint
-        if checkpoint is not None and not (
-            input_changed and checkpoint.interactive.is_set()
-        ):
-            checkpoint.cancelled.set()
+        if checkpoint is None:
+            return
+        if input_changed and checkpoint.interactive.is_set():
+            # Confirmation can restore the captured target after a lookup.
+            # Cancellation must never submit Enter after intervening activity.
+            checkpoint.external_input.set()
+            return
+        checkpoint.cancelled.set()
 
     @contextmanager
     def expansion(self, checkpoint: InputCheckpoint) -> Iterator[None]:
@@ -545,6 +550,7 @@ class KeyboardHook:
             key_down
             and not owned_input
             and not injected_modifier
+            and event.vkCode not in SHIFT_KEYS
             and self._should_monitor()
         ):
             self._cancel_pending(input_changed=True)
@@ -624,15 +630,27 @@ class KeyboardHook:
         if snippet is not None:
             checkpoint = InputCheckpoint(input_context)
             self._pending_checkpoint = checkpoint
-            # Replaying punctuation by virtual key would translate it again
-            # using modifiers that may have changed during a variable prompt.
-            boundary = (
-                event.vkCode
-                if event.vkCode in (VK_SPACE, VK_RETURN)
-                else character
-            )
-            if self._on_match(snippet, boundary, checkpoint):
-                return 1
+            if event.vkCode == VK_RETURN:
+                # Enter may submit a form. Only send it after the paste.
+                if self._on_match(snippet, VK_RETURN, checkpoint):
+                    return 1
+            else:
+                # Leave the delimiter in the original input if queued work
+                # becomes stale. A downstream hook may consume it, in which
+                # case deleting an extra character would corrupt earlier text.
+                result = user32.CallNextHookEx(self._handle, HC_ACTION, message, data)
+                if not result:
+                    boundary = (
+                        VK_SPACE if event.vkCode == VK_SPACE and character == " "
+                        else character
+                    )
+                    try:
+                        self._on_match(snippet, boundary, checkpoint)
+                    except Exception:
+                        # The hook chain has already received this event.
+                        checkpoint.cancelled.set()
+                        logger.exception("Could not queue hotstring expansion")
+                return result
         return user32.CallNextHookEx(self._handle, HC_ACTION, message, data)
 
     @staticmethod

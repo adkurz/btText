@@ -15,13 +15,13 @@ from platform_support.clipboard_paste import (
 
 def replay_suppressed_boundary(
     target: windows.WindowIdentity,
-    boundary_key: keyboard_input.BoundaryInput,
+    boundary_key: keyboard_input.BoundaryInput | None,
     *,
     is_current: Callable[[], bool] | None = None,
     is_target_current: Callable[[], bool] | None = None,
     target_focus: int | None = None,
 ) -> None:
-    """Return a hook-suppressed boundary to its original target window."""
+    """Restore the prompt's target and replay only a suppressed key."""
     _require_current(is_current)
     if not windows.matches_window_identity(target):
         raise HotstringExpansionError(
@@ -34,7 +34,8 @@ def replay_suppressed_boundary(
             "The active window could not be activated.",
         )
     _require_current(is_target_current or is_current)
-    keyboard_input.send_boundary(boundary_key)
+    if boundary_key is not None:
+        keyboard_input.send_boundary(boundary_key)
 
 
 def _require_current(is_current: Callable[[], bool] | None) -> None:
@@ -60,19 +61,26 @@ def expand_hotstring(
     is_current: Callable[[], bool] | None = None,
     is_target_current: Callable[[], bool] | None = None,
     target_focus: int | None = None,
+    on_prepare_failure: Callable[[], None] | None = None,
 ) -> PendingPaste:
-    """Replace a typed hotstring and optionally replay its original boundary."""
+    """Replace the typed range and optionally send a key after Ctrl+V."""
     _require_current(is_current)
     if not windows.matches_window_identity(target):
         raise HotstringExpansionError(
             "hotstring_target_window_missing",
             "The active window no longer exists.",
         )
-    pending = (
-        session.prepare(content)
-        if session is not None
-        else PendingPaste.prepare(content)
-    )
+    try:
+        pending = (
+            session.prepare(content)
+            if session is not None
+            else PendingPaste.prepare(content)
+        )
+    except ClipboardError:
+        # No keys have been sent yet. Never replay after a partial SendInput.
+        if on_prepare_failure is not None:
+            on_prepare_failure()
+        raise
     try:
         _require_current(is_current)
         if not _activate_target(target, target_focus):

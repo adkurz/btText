@@ -16,6 +16,8 @@
 
 - Fixed: If the clipboard changes while btText activates the target window, btText cancels the paste and preserves the new clipboard contents. When expanding a hotstring, it also leaves the typed hotstring in place.
 
+- Fixed: If typing continues quickly after a hotstring or a variable query is canceled, the entered space or punctuation mark is retained. Pressing the Shift key alone no longer cancels the extension.
+
 ## [v1.3.2] 2026-11-01
 
 - Changed: Tab no longer acts as a hotstring boundary. Tab and Shift+Tab pass through unchanged and reset abbreviation matching, preventing accidental expansion in the next input field.

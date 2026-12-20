@@ -39,7 +39,7 @@ class CheckpointTestCase(unittest.TestCase):
             return self.hook._hook_callback(hotstrings.HC_ACTION, message, ctypes.addressof(event))
 
     def test_new_external_keydowns_invalidate_pending_work(self):
-        for key, flags in ((ord("X"), 0), (hotstrings.VK_LSHIFT, 0), (ord("X"), hotstrings.LLKHF_INJECTED)):
+        for key, flags in ((ord("X"), 0), (hotstrings.VK_LCONTROL, 0), (ord("X"), hotstrings.LLKHF_INJECTED)):
             with self.subTest(key=key, flags=flags):
                 self.checkpoint.cancelled.clear()
                 self.dispatch(hotstrings.WM_KEYDOWN, key, flags)
@@ -49,6 +49,15 @@ class CheckpointTestCase(unittest.TestCase):
         self.dispatch(hotstrings.WM_KEYUP)
         self.dispatch(hotstrings.WM_KEYDOWN, flags=hotstrings.LLKHF_INJECTED, marker=keyboard_input.INPUT_MARKER)
         self.assertFalse(self.checkpoint.cancelled.is_set())
+
+    def test_shift_alone_keeps_pending_work_until_an_actual_key_is_pressed(self):
+        for key in hotstrings.SHIFT_KEYS:
+            with self.subTest(key=key):
+                self.checkpoint.cancelled.clear()
+                self.assertEqual(self.dispatch(hotstrings.WM_KEYDOWN, key), 37)
+                self.assertFalse(self.checkpoint.cancelled.is_set())
+                self.dispatch(hotstrings.WM_KEYDOWN, ord("A"))
+                self.assertTrue(self.checkpoint.cancelled.is_set())
 
     def test_input_helper_replays_do_not_erase_the_physical_trigger(self):
         for key in (ord("X"), hotstrings.VK_SHIFT, hotstrings.VK_LCONTROL):
@@ -77,7 +86,7 @@ class CheckpointTestCase(unittest.TestCase):
             patch.object(hook, "_get_input_context", return_value=CONTEXT),
             patch.object(hook, "_translate", side_effect=list("hello ")),
             patch.object(hook, "_has_non_text_modifier_chord", return_value=False),
-            patch.object(hook, "_is_key_down", return_value=False),
+            patch.object(hotstrings.KeyboardHook, "_is_key_down", return_value=False),
         ):
             for character in "hello ":
                 event = hotstrings.KBDLLHOOKSTRUCT(ord(character.upper()), 0, 0, 0, 0)
@@ -89,7 +98,7 @@ class CheckpointTestCase(unittest.TestCase):
                 )
                 hook._hook_callback(0, hotstrings.WM_KEYDOWN, ctypes.addressof(helper))
                 hook._hook_callback(0, hotstrings.WM_KEYUP, ctypes.addressof(helper))
-        self.assertEqual(result, 1)
+        self.assertEqual(result, 0)
         self.assertEqual(len(matches), 1)
         self.assertFalse(matches[0].cancelled.is_set())
 
@@ -443,7 +452,7 @@ class QueuedControllerTestCase(unittest.TestCase):
         ):
             controller._expand(
                 TARGET, Snippet("Name", "Text", 1, hotstring=";sig"),
-                32, hotstrings.InputCheckpoint(CONTEXT),
+                hotstrings.VK_RETURN, hotstrings.InputCheckpoint(CONTEXT),
             )
         activate.assert_not_called()
         send.assert_not_called()
@@ -539,17 +548,14 @@ class InteractiveCheckpointTestCase(unittest.TestCase):
                             set_focus.assert_not_called()
                         else:
                             set_focus.assert_called_once_with(initial_focus)
-                        if cancelled:
-                            replay.assert_called_once_with(32)
-                        else:
-                            replace.assert_called_once_with(3, 32)
+                        if not cancelled:
+                            replace.assert_called_once_with(4, hotstrings.VK_SPACE)
                             self.assertEqual(session.prepare.call_args.args[0].plain_text, "Hello Ada")
                             schedule_restore.assert_called_once_with(session.prepare.return_value)
                     if cancelled:
                         session.prepare.assert_not_called()
                         replace.assert_not_called()
-                    else:
-                        replay.assert_not_called()
+                    replay.assert_not_called()
 
     def test_confirmed_prompt_rejects_missing_reused_or_inactive_target(self):
         for outcome in ("closed", "reused", "activation_failed", "foreground_stolen"):
@@ -663,7 +669,7 @@ class InteractiveCheckpointTestCase(unittest.TestCase):
                 32, checkpoint,
             )
         activation.assert_called_once_with(TARGET, focus_window=43)
-        replace.assert_called_once_with(3, 32)
+        replace.assert_called_once_with(4, hotstrings.VK_SPACE)
         self.assertEqual(session.prepare.call_args.args[0].plain_text, "Hello Ada")
         restored.assert_called_once_with(session.prepare.return_value)
 
@@ -738,22 +744,21 @@ class InteractiveCheckpointTestCase(unittest.TestCase):
                 ):
                     controller._expand(
                         TARGET, Snippet("Greeting", "Hello {{input:Name}}", 1, hotstring=";hi"),
-                        32, checkpoint,
+                        hotstrings.VK_RETURN, checkpoint,
                     )
                 self.assertFalse(checkpoint.interactive.is_set())
                 if outcome in ("success", "lookup_success", "changed_focus"):
                     self.assertEqual(session.prepare.call_args.args[0].plain_text, "Hello Ada")
-                    replace.assert_called_once_with(3, 32)
+                    replace.assert_called_once_with(3, hotstrings.VK_RETURN)
                     schedule_restore.assert_called_once_with(session.prepare.return_value)
                 else:
                     replace.assert_not_called()
                     schedule_restore.assert_not_called()
-                if outcome in ("cancel", "lookup_cancel"):
-                    replay.assert_called_once_with(32)
-                    session.prepare.assert_not_called()
+                if outcome == "cancel":
+                    replay.assert_called_once_with(hotstrings.VK_RETURN)
                 else:
                     replay.assert_not_called()
-                if outcome == "external_input":
+                if outcome in ("cancel", "lookup_cancel", "external_input"):
                     session.prepare.assert_not_called()
 
 
@@ -790,12 +795,15 @@ class NativeQueuedInputTestCase(unittest.TestCase):
                         first.SetFocus()
                         windows.user32.SetFocus(first.GetHandle())
                         first.SetInsertionPointEnd()
-                        checkpoint = hotstrings.InputCheckpoint(
-                            hook._get_input_context(dialog.GetHandle()),
-                        )
-                        self.assertEqual(checkpoint.context[1], first.GetHandle())
-                        hook._pending_checkpoint = checkpoint
-                        self.assertTrue(controller._queue_expansion(snippet, 32, checkpoint))
+                        hook.update({";sig": snippet})
+                        hook._input_context = hook._get_input_context(dialog.GetHandle())
+                        self.assertEqual(hook._input_context[1], first.GetHandle())
+                        for character in ";sig":
+                            hook._matcher.character(character)
+                        space = hotstrings.KBDLLHOOKSTRUCT(hotstrings.VK_SPACE, 0, 0, 0, 0)
+                        result = hook._hook_callback(0, hotstrings.WM_KEYDOWN, ctypes.addressof(space))
+                        self.assertEqual(result, 0)
+                        first.WriteText(" ")
                         if change == "typing":
                             first.WriteText("X")
                             event = hotstrings.KBDLLHOOKSTRUCT(ord("X"), 0, 0, 0, 0)
@@ -816,8 +824,8 @@ class NativeQueuedInputTestCase(unittest.TestCase):
                 with (
                     patch.object(hook, "_should_monitor", return_value=True),
                     patch("ui.hotstring_controller.windows.is_external_window", return_value=True),
-                    patch.object(hook, "_translate", return_value="X"),
-                    patch.object(hook, "_is_key_down", return_value=False),
+                    patch.object(hook, "_translate", side_effect=[" ", "X"]),
+                    patch.object(hotstrings.KeyboardHook, "_is_key_down", return_value=False),
                     patch.object(hook, "_has_non_text_modifier_chord", return_value=False),
                     patch.object(hotstrings.user32, "CallNextHookEx", return_value=0),
                     patch.object(keyboard_input, "send_hotstring_replacement") as replace,
@@ -828,10 +836,10 @@ class NativeQueuedInputTestCase(unittest.TestCase):
                         self.assertEqual(dialog.ShowModal(), wx.ID_OK)
                         if errors:
                             raise errors[0]
-                        self.assertEqual(first.GetValue(), ";sigX" if change == "typing" else ";sig")
+                        self.assertEqual(first.GetValue(), ";sig X" if change == "typing" else ";sig ")
                         self.assertEqual(second.GetValue(), "OTHER")
                         if change == "unchanged":
-                            replace.assert_called_once_with(4, 32)
+                            replace.assert_called_once_with(5, hotstrings.VK_SPACE)
                         else:
                             replace.assert_not_called()
                             controller._clipboard_session.prepare.assert_not_called()
