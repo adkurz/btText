@@ -4,9 +4,11 @@
 
 - Geändert: Alle Abhängigkeiten wurden aktualisiert.
 
-- Behoben – Beim Öffnen einer aus einem SQL-Dump wiederhergestellten aktuellen btText-Datenbank bleiben die Kategoriehierarchie, Hotstrings und Markdown-Einstellungen auch dann erhalten, wenn die Schemaversion fehlt.
+- Behoben: Beim Öffnen einer aus einem SQL-Dump wiederhergestellten aktuellen btText-Datenbank bleiben die Kategoriehierarchie, Hotstrings und Markdown-Einstellungen auch dann erhalten, wenn die Schemaversion fehlt.
 
-- Geändert – Vor der Aktualisierung einer älteren Datenbank prüft btText deren Struktur und legt im selben Ordner eine Sicherungskopie mit der Endung `.bak` an. Ist die Struktur unklar oder schlägt die Sicherung oder die Aktualisierung fehl, bleibt die Datenbank unverändert.
+- Geändert: Vor der Aktualisierung einer älteren Datenbank prüft btText deren Struktur und legt im selben Ordner eine Sicherungskopie mit der Endung `.bak` an. Ist die Struktur unklar oder schlägt die Sicherung oder die Aktualisierung fehl, bleibt die Datenbank unverändert.
+
+- Behoben: Nach dem Anlegen eines Textbausteins in der aktuellen Kategorie ist nur der neue Baustein ausgewählt. So fügt die Eingabetaste den neuen Text ein. Bei Mehrfachauswahl bleiben die Eingabetaste und F2 ohne Wirkung.
 
 ## [v1.3.2] 01.11.2026
 

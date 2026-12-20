@@ -1,4 +1,4 @@
-"""Native regression checks for snippet-list sorting."""
+"""Native regression checks for snippet-list sorting and selection."""
 
 from contextlib import ExitStack
 import unittest
@@ -49,6 +49,50 @@ class SnippetListSortingTestCase(unittest.TestCase):
             self.listing.GetItemData(index)
             for index in range(self.listing.GetItemCount())
         ]
+
+    def press_key(self, key):
+        event = wx.KeyEvent(wx.wxEVT_CHAR)
+        event.SetKeyCode(key)
+        self.listing.key_handler(event)
+
+    def test_enter_inserts_only_the_new_snippet_after_sorting(self):
+        previous = self.add_snippet("Alpha", 1)
+        self.listing.update(self.category.id)
+        self.listing.focus_id(previous.id)
+        requested = []
+        self.model.ee.on("snippet.insert_requested", requested.append)
+
+        new = self.add_snippet("Zulu", 1)
+        self.press_key(wx.WXK_RETURN)
+
+        self.assertEqual(requested, [new.id])
+        self.assertEqual(self.listing.get_selected_ids(), [new.id])
+        self.assertEqual(self.listing.GetItemData(self.listing.GetFocusedItem()), new.id)
+
+    def test_adding_to_another_category_preserves_the_visible_selection(self):
+        previous = self.add_snippet("Alpha", 1)
+        self.listing.update(self.category.id)
+        self.listing.focus_id(previous.id)
+        other = self.model.add_category(Category("Other"))
+        self.model.add_snippet(Snippet("Zulu", "Text", other.id))
+        self.assertEqual(self.listing.get_selected_ids(), [previous.id])
+
+    def test_enter_and_f2_ignore_multiple_selected_snippets(self):
+        first = self.add_snippet("Alpha", 1)
+        second = self.add_snippet("Zulu", 1)
+        self.listing.update(self.category.id)
+        self.listing.focus_id(first.id)
+        self.listing.focus_id(second.id)
+        requested = []
+        self.model.ee.on("snippet.insert_requested", requested.append)
+
+        with patch("ui.snippet_list.SnippetEditor") as editor:
+            self.press_key(wx.WXK_RETURN)
+            self.press_key(wx.WXK_NUMPAD_ENTER)
+            self.press_key(wx.WXK_F2)
+            editor.assert_not_called()
+        self.assertEqual(requested, [])
+        self.assertEqual(self.listing.get_selected_ids(), [first.id, second.id])
 
     def test_native_sort_prepares_keys_once_and_preserves_selection_and_focus(self):
         low = self.add_snippet("First alphabetically", 1)

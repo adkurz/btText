@@ -4,9 +4,11 @@
 
 - Changed: All dependencies have been updated.
 
-- Fixed – Opening a current btText database restored from an SQL dump now preserves the category hierarchy, hotstrings and Markdown settings even when the schema version is missing.
+- Fixed: Opening a current btText database restored from an SQL dump now preserves the category hierarchy, hotstrings and Markdown settings even when the schema version is missing.
 
-- Changed – Before upgrading an older database, btText checks its structure and saves a `.bak` backup in the same folder. If btText cannot identify the structure or if the backup or upgrade fails, the database remains unchanged.
+- Changed: Before upgrading an older database, btText checks its structure and saves a `.bak` backup in the same folder. If btText cannot identify the structure or if the backup or upgrade fails, the database remains unchanged.
+
+- Fixed: Creating a snippet in the current category now selects only the new snippet, so pressing Enter inserts its text. Enter and F2 do nothing when multiple snippets are selected.
 
 ## [v1.3.2] 2026-11-01
 

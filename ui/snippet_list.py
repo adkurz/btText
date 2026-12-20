@@ -87,8 +87,10 @@ class SnippetList(wx.ListView):
         ee.on("snippets.edited", self._update_snippets_in_list)
         ee.on("snippets.deleted", self.delete_snippets_from_list)
 
-    def get_selected_id(self):
-        """Return the model ID of the first selected row, if any."""
+    def get_selected_id(self) -> int | None:
+        """Return the model ID only when exactly one row is selected."""
+        if self.GetSelectedItemCount() != 1:
+            return None
         index = self.GetFirstSelected()
         return self.GetItemData(index) if index != wx.NOT_FOUND else None
 
@@ -593,7 +595,9 @@ class SnippetList(wx.ListView):
         self.DeleteItem(index)
 
     def add_snippet_in_list(self, snippet: datamodel.Snippet):
-        """Insert and focus a model-created snippet in the active list."""
+        """Make a newly created snippet the sole selection in its category."""
+        if snippet.category_id == self.selected_category_id:
+            self.SetItemState(-1, 0, wx.LIST_STATE_SELECTED)
         self._update_snippets_in_list((snippet,))
 
     def edit_snippet_in_list(self, snippet: datamodel.Snippet):
