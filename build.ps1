@@ -1,7 +1,7 @@
 param(
     [string]$Python = "python",
     [switch]$PortableOnly,
-    [string]$NsisCompiler = ""
+    [string]$InnoCompiler = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,27 +19,25 @@ if ($ResolvedBuildDirectory -ne $ExpectedBuildDirectory) {
     throw "Refusing to use an unexpected build directory."
 }
 
-function Resolve-NsisCompiler {
+function Resolve-InnoCompiler {
     param([string]$RequestedCompiler)
 
     if ($RequestedCompiler) {
         if (-not (Test-Path -LiteralPath $RequestedCompiler -PathType Leaf)) {
-            throw "The specified NSIS compiler does not exist: $RequestedCompiler"
+            throw "The specified Inno Setup 7 compiler does not exist: $RequestedCompiler"
         }
         return [IO.Path]::GetFullPath($RequestedCompiler)
     }
 
-    $Command = Get-Command "makensis.exe" -ErrorAction SilentlyContinue
-    if ($Command) {
-        return $Command.Source
-    }
-
     $Candidates = @()
-    if ($env:ProgramFiles) {
-        $Candidates += Join-Path $env:ProgramFiles "NSIS\makensis.exe"
+    foreach ($Root in @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if ($Root) {
+            $Candidates += Join-Path $Root "Inno Setup 7\ISCC.exe"
+        }
     }
-    if (${env:ProgramFiles(x86)}) {
-        $Candidates += Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe"
+    $Command = Get-Command "ISCC.exe" -CommandType Application -ErrorAction SilentlyContinue
+    if ($Command) {
+        $Candidates += $Command.Source
     }
     foreach ($Candidate in $Candidates) {
         if (Test-Path -LiteralPath $Candidate -PathType Leaf) {
@@ -47,12 +45,16 @@ function Resolve-NsisCompiler {
         }
     }
 
-    throw "NSIS was not found. Install it, pass -NsisCompiler, or use -PortableOnly."
+    throw "Inno Setup 7 was not found. Install it, pass -InnoCompiler, or use -PortableOnly."
 }
 
-$ResolvedNsisCompiler = $null
+$ResolvedInnoCompiler = $null
 if (-not $PortableOnly) {
-    $ResolvedNsisCompiler = Resolve-NsisCompiler $NsisCompiler
+    $ResolvedInnoCompiler = Resolve-InnoCompiler $InnoCompiler
+    $CompilerVersion = & $ResolvedInnoCompiler --version
+    if ($LASTEXITCODE -ne 0 -or $CompilerVersion -notmatch '^7\.\d+(\.\d+)*$') {
+        throw "Expected Inno Setup 7 at $ResolvedInnoCompiler."
+    }
 }
 
 $TemporaryRoot = Join-Path (
@@ -119,7 +121,14 @@ try {
     }
 
     Write-Host "Running tests..."
-    & $VirtualEnvironmentPython -m unittest discover -s tests -v
+    $PreviousCompiler = $env:BTTEXT_INNO_COMPILER
+    try {
+        $env:BTTEXT_INNO_COMPILER = $ResolvedInnoCompiler
+        & $VirtualEnvironmentPython -m unittest discover -s tests -v
+    }
+    finally {
+        $env:BTTEXT_INNO_COMPILER = $PreviousCompiler
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "Tests failed with exit code $LASTEXITCODE."
     }
@@ -191,10 +200,15 @@ try {
         }
     }
 
-    $ForbiddenNames = @("data.db", "settings.ini", "settings.ini.tmp")
+    $Links = Get-ChildItem -LiteralPath $ApplicationDirectory -Force -Recurse -Attributes ReparsePoint
+    if ($Links) {
+        throw "Linked payload paths are not supported: $($Links.FullName -join ', ')"
+    }
+    $ForbiddenNames = @("data.db", "settings.ini", "settings.ini.tmp", "uninstall.exe")
     $ForbiddenFiles = Get-ChildItem `
         -LiteralPath $ApplicationDirectory `
         -Recurse `
+        -Force `
         -File |
         Where-Object { $_.Name -in $ForbiddenNames }
     if ($ForbiddenFiles) {
@@ -245,32 +259,25 @@ try {
     $Installer = $null
     if (-not $PortableOnly) {
         Write-Host "Creating per-user Windows installer..."
-        $UninstallInclude = Join-Path $TemporaryRoot "uninstall-files.nsh"
-        & $VirtualEnvironmentPython tools/build_nsis_uninstall_include.py `
-            $ApplicationDirectory $UninstallInclude
+        & $ResolvedInnoCompiler `
+            "--no-ide-signtools" `
+            "--quiet-progress" `
+            "--define=MyAppVersion=$Version" `
+            "--define=MyWindowsVersion=$FileVersion" `
+            "--define=MySourceDir=$ApplicationDirectory" `
+            "--output-dir=$BuildDirectory" `
+            (Join-Path $ProjectRoot "installer\btText.iss")
         if ($LASTEXITCODE -ne 0) {
-            throw "Installer cleanup generation failed with exit code $LASTEXITCODE."
-        }
-        & $ResolvedNsisCompiler `
-            "/INPUTCHARSET" `
-            "UTF8" `
-            "/DVERSION=$Version" `
-            "/DFILE_VERSION=$FileVersion" `
-            "/DSOURCE_DIR=$ApplicationDirectory" `
-            "/DOUTPUT_DIR=$BuildDirectory" `
-            "/DMARKER_FILE=$(Join-Path $ProjectRoot 'installer\bttext-install-mode.json')" `
-            "/DUNINSTALL_INCLUDE=$UninstallInclude" `
-            (Join-Path $ProjectRoot "installer\btText.nsi")
-        if ($LASTEXITCODE -ne 0) {
-            throw "NSIS failed with exit code $LASTEXITCODE."
+            throw "Inno Setup 7 failed with exit code $LASTEXITCODE."
         }
         $Installers = @(
             Get-ChildItem -LiteralPath $BuildDirectory `
                 -Filter "*.exe" `
                 -File
         )
-        if ($Installers.Count -ne 1) {
-            throw "NSIS did not create exactly one installer."
+        if ($Installers.Count -ne 1 -or $Installers[0].Length -eq 0 -or
+            $Installers[0].Name -ne "btText-$Version-setup-windows.exe") {
+            throw "Inno Setup 7 did not create exactly one installer."
         }
         $Installer = $Installers[0].FullName
     }

@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-`btText.py` is the application entry point. Domain logic and persistence live in `core/`; wxPython windows, dialogs, controls, and controllers live in `ui/`; Windows integrations such as keyboard hooks, clipboard handling, shortcuts, sounds, and paths live in `platform_support/`. Automated tests are in `tests/` and follow the source module names. User documentation is in `docs/`, translation sources in `locale/`, development utilities in `tools/`, application resources in `assets/`, and the NSIS definition in `installer/`.
+`btText.py` is the application entry point. Domain logic and persistence live in `core/`; wxPython windows, dialogs, controls, and controllers live in `ui/`; Windows integrations such as keyboard hooks, clipboard handling, shortcuts, sounds, and paths live in `platform_support/`. Automated tests are in `tests/` and follow the source module names. User documentation is in `docs/`, translation sources in `locale/`, development utilities in `tools/`, application resources in `assets/`, and the Inno Setup 7 definition in `installer/`.
 
 Keep platform-independent behavior out of `ui/` and `platform_support/` where practical. Preserve the existing controller boundaries for focus-sensitive UI workflows.
 
@@ -19,7 +19,7 @@ py -3.15 -m venv .venv
 .\build.ps1 -PortableOnly
 ```
 
-The build script validates translations, builds documentation, runs all tests, and packages the application. Use `.\build.ps1` when NSIS is available to create both portable and installer artifacts.
+The build script validates translations, builds documentation, runs all tests, and packages the application. Use `.\build.ps1` when Inno Setup 7 is available to create both portable and installer artifacts.
 
 After changing user-visible strings, run `tools\translations.py extract`, `update`, `check`, and `compile` in that order.
 

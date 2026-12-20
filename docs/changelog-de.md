@@ -2,6 +2,8 @@
 
 ## [v1.3.3] 
 
+- Geändert: btText verwendet wieder Inno Setup. Beim Update bleiben der bisherige Installationsordner sowie die Einstellungen für Autostart und Desktop-Verknüpfung erhalten.
+
 - Geändert: btText lehnt konkurrierende Hotstrings beim Speichern ab. So können `adr` und `adr.privat` nicht zusammen verwendet werden, weil der Punkt bereits `adr` auslösen würde. `adr` und `adresse` funktionieren weiterhin zusammen. Beim Start weist btText auf bestehende Konflikte hin und lässt die gespeicherten Kürzel unverändert.
 
 - Geändert: Alle Abhängigkeiten wurden aktualisiert.

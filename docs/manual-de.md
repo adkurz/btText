@@ -22,13 +22,14 @@ Die vorgefertigten Pakete enthalten die benötigte Laufzeit. Python muss nicht i
 Wählen Sie einen leeren Ordner oder eine bestehende installierte btText-Version.
 Portable btText-Ordner können nicht als Installationsziel verwendet werden.
 Installieren Sie in einen separaten Ordner und öffnen Sie die portable
-Datenbank anschließend in der installierten Anwendung. Updates und der neue
-Uninstaller erhalten zusätzliche Dateien im Programmordner; entfernt werden
-nur bekannte Programmdateien und leere Programmordner.
+Datenbank anschließend in der installierten Anwendung. Zusätzliche Dateien
+im Programmordner bleiben bei Updates und bei der Deinstallation erhalten.
 
 1. Starten Sie `btText-<Version>-setup-windows.exe`.
-2. Aktivieren Sie optional die Erstellung einer Desktopverknüpfung.
+2. Wählen Sie aus, ob Sie eine Desktopverknüpfung erstellen und btText bei der Windows-Anmeldung automatisch starten möchten.
 3. Schließen Sie die Installation ab und starten Sie btText über das Startmenü oder die ggf. erstellte Desktopverknüpfung.
+
+Für ein Update starten Sie das neue Installationsprogramm, ohne btText vorher zu deinstallieren. Es übernimmt den bisherigen Installationsordner und Ihre Auswahl für Desktopverknüpfung und Autostart. Falls btText noch läuft, fordert das Installationsprogramm es zum Beenden auf.
 
 Die Installation gilt nur für den aktuellen Windows-Benutzer und benötigt keine Administratorrechte. Die Programmdateien liegen normalerweise unter:
 
@@ -314,9 +315,9 @@ Wenn btText die Struktur einer älteren Datenbank aktualisieren muss, erstellt e
 
 ### Installierte Version deinstallieren
 
-Deinstallieren Sie btText über **Windows > Installierte Apps** oder den Deinstallationsbefehl im Startmenü. Die Programmdateien und Verknüpfungen werden entfernt. Danach bietet der Deinstaller optional an, den Ordner `%APPDATA%\btText` mit Einstellungen und Standarddatenbank zu löschen.
+Deinstallieren Sie btText über **Windows > Installierte Apps**. Die Programmdateien und Verknüpfungen werden entfernt. Danach können Sie entscheiden, ob auch der Ordner `%APPDATA%\btText` mit Einstellungen und Standarddatenbank gelöscht werden soll.
 
-Das löschen der Daten  ist standardmäßig nicht aktiviert und kann nicht rückgängig gemacht werden. Sichern Sie ggf. `data.db`, bevor Sie der Löschung zustimmen. Falls sich die Datenbank an einem anderen Speicherort befindet, wird sie nicht entfernt.
+Standardmäßig bleiben Ihre Daten erhalten. Das Löschen kann nicht rückgängig gemacht werden. Sichern Sie bei Bedarf `data.db`, bevor Sie der Löschung zustimmen. Datenbanken außerhalb dieses Ordners bleiben erhalten.
 
 ### Portable Version entfernen
 

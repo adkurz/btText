@@ -7,7 +7,7 @@ archive. Neither packaged version requires Python to be installed.
 
 1. Run `btText-<version>-setup-windows.exe`.
 2. Select the installer language.
-3. Optionally enable the desktop shortcut.
+3. Choose whether to create a desktop shortcut and start btText at sign-in.
 4. Complete the installation and start btText.
 
 The installer does not request administrator privileges. It installs the
@@ -72,13 +72,15 @@ A database in any other directory is stored as an absolute path.
 
 ## Update btText
 
-For an installed version, close btText and run the newer setup executable. The
-installer updates the program files in place. User settings and databases under
-`%APPDATA%\btText` remain unchanged.
+For an installed version, run the new setup executable or use
+`winget upgrade --id adkurz.btText --exact`. Setup asks btText to exit,
+updates the existing installation in place and preserves settings and databases
+in `%APPDATA%\btText`. If btText cannot exit, close it and retry the update.
 
-NSIS upgrades remove only known application files, without running the old
-NSIS uninstaller. Additional files are preserved. Obsolete program files from
-older releases may remain when they are not part of the new release payload.
+Inno Setup takes over the registered NSIS installation directory and uses the
+existing desktop and startup shortcuts as defaults. It replaces the old
+uninstall entry without launching the previous uninstaller. Additional files
+and obsolete files outside the new payload may remain in the program folder.
 
 For a portable version:
 
@@ -91,8 +93,7 @@ For a portable version:
 
 ## Uninstall btText
 
-Uninstall btText from Windows **Installed apps** or from its Start menu
-uninstaller.
+Uninstall btText from Windows **Installed apps**. Silent removal always keeps user data.
 
 The uninstaller removes the files supplied by its release and the shortcuts.
 Additional files in the program folder are preserved, including databases,
@@ -148,7 +149,7 @@ For development, translation work, tests, and packaging, install:
 
 ## Build the Windows releases
 
-The default build requires NSIS and creates both release artifacts:
+The default build requires Inno Setup 7 and creates both release artifacts:
 
 ```powershell
 .\build.ps1
@@ -168,17 +169,17 @@ The build script:
 5. creates the PyInstaller onedir application;
 6. verifies the Python 3.15/wxPython runtime files and absence of user data;
 7. creates the portable ZIP;
-8. locates and invokes the NSIS compiler;
+8. locates and invokes the Inno Setup 7 compiler;
 9. creates the per-user x64 installer.
 
-The script locates `makensis.exe` on `PATH` or in the standard NSIS
-installation directory. Supply a non-standard location explicitly:
+The script locates `ISCC.exe` in the standard Inno Setup 7 installation
+directory or on `PATH`. Supply a non-standard location explicitly:
 
 ```powershell
-.\build.ps1 -NsisCompiler "C:\Path\To\NSIS\makensis.exe"
+.\build.ps1 -InnoCompiler "C:\Path\To\Inno Setup 7\ISCC.exe"
 ```
 
-Create only the portable artifact without NSIS:
+Create only the portable artifact without Inno Setup 7:
 
 ```powershell
 .\build.ps1 -PortableOnly
@@ -195,3 +196,13 @@ Windows x64. The build stops before installing dependencies if the interpreter
 is unsupported. Recreate an older `.venv` with Python 3.15 before building;
 `-Python` selects the interpreter only when `.venv` is missing. The build also
 checks for wxPython 4.4.0 after installing dependencies.
+
+## Publish a WinGet update
+
+Keep the package ID `adkurz.btText` and the per-user x64 scope. Use
+`InstallerType: inno` and `UpgradeBehavior: install` so the setup can upgrade
+the existing installation in place. Use the new release URL and SHA-256,
+and let WinGet choose the Inno Setup silent switches. Verify the manifest with
+`winget validate` and test a silent upgrade in an isolated Windows profile.
+Check that Windows lists one btText entry with the new version and that
+WinGet recognizes it before submitting the manifest.

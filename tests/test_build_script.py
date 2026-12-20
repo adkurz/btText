@@ -19,8 +19,8 @@ class BuildScriptTests(unittest.TestCase):
             '"btText-{0}-portable-windows.zip" -f $Version',
             self.script,
         )
-        self.assertIn("installer\\btText.nsi", self.script)
-        self.assertIn('"/DSOURCE_DIR=$ApplicationDirectory"', self.script)
+        self.assertIn("installer\\btText.iss", self.script)
+        self.assertIn('"--define=MySourceDir=$ApplicationDirectory"', self.script)
 
     def test_pyinstaller_disables_upx_for_all_build_outputs(self):
         specification = PYINSTALLER_SPEC.read_text(encoding="utf-8")
@@ -28,26 +28,26 @@ class BuildScriptTests(unittest.TestCase):
         self.assertEqual(specification.count("upx=False"), 2)
         self.assertNotIn("upx=True", specification)
 
-    def test_portable_only_build_does_not_require_nsis(self):
+    def test_portable_only_build_does_not_require_inno_setup(self):
         self.assertIn("[switch]$PortableOnly", self.script)
         self.assertIn("if (-not $PortableOnly)", self.script)
 
-    def test_nsis_is_the_only_installer_builder(self):
-        self.assertIn('[string]$NsisCompiler = ""', self.script)
-        self.assertIn('"NSIS\\makensis.exe"', self.script)
-        self.assertIn('installer\\btText.nsi', self.script)
-        self.assertIn('"/INPUTCHARSET"', self.script)
-        self.assertIn('"UTF8"', self.script)
-        self.assertIn('"/DVERSION=$Version"', self.script)
-        self.assertIn('"/DUNINSTALL_INCLUDE=$UninstallInclude"', self.script)
-        self.assertIn("tools/build_nsis_uninstall_include.py", self.script)
-        self.assertIn("Installer cleanup generation failed", self.script)
-        self.assertNotIn("InnoCompiler", self.script)
-        self.assertNotIn("ISCC", self.script)
-        self.assertNotIn("InstallerType", self.script)
+    def test_inno_setup_build_uses_the_checked_compiler_and_payload(self):
+        self.assertIn('[string]$InnoCompiler = ""', self.script)
+        self.assertIn(r'"Inno Setup 7\ISCC.exe"', self.script)
+        self.assertIn('& $ResolvedInnoCompiler --version', self.script)
+        self.assertIn('$env:BTTEXT_INNO_COMPILER = $ResolvedInnoCompiler', self.script)
+        self.assertIn('"--no-ide-signtools"', self.script)
+        self.assertIn('"--define=MyAppVersion=$Version"', self.script)
+        self.assertIn('"--define=MyWindowsVersion=$FileVersion"', self.script)
+        self.assertIn('"--output-dir=$BuildDirectory"', self.script)
+        self.assertIn('"btText-$Version-setup-windows.exe"', self.script)
+        self.assertNotIn("makensis", self.script)
 
     def test_portable_payload_rejects_user_data_and_install_marker(self):
         for forbidden_name in (
+            "uninstall.exe",
+            "ReparsePoint",
             "data.db",
             "settings.ini",
             "settings.ini.tmp",
@@ -57,7 +57,7 @@ class BuildScriptTests(unittest.TestCase):
 
     def test_build_checks_expected_outputs(self):
         self.assertIn(
-            '"NSIS did not create exactly one installer."',
+            '"Inno Setup 7 did not create exactly one installer."',
             self.script,
         )
         self.assertIn(

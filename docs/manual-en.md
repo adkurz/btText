@@ -21,13 +21,14 @@ The prebuilt packages include the required runtime. Python does not need to be i
 
 Choose an empty folder or an existing installed btText folder. Portable btText
 folders cannot be used as installation targets. Install separately and then
-open the portable database in the installed application. Updates and the new
-uninstaller preserve additional files in the program folder; only known
-application files and empty program directories are removed.
+open the portable database in the installed application. Updates and
+uninstallation preserve additional files in the program folder.
 
 1. Run `btText-<Version>-setup-windows.exe`.
-2. Optionally enable the creation of a desktop shortcut.
+2. Choose whether to create a desktop shortcut and start btText automatically when you sign in to Windows.
 3. Complete the installation and start btText via the Start menu or the desktop shortcut if created.
+
+To update btText, run the new installer without uninstalling btText first. It keeps your installation folder and your choices for the desktop shortcut and automatic startup. If btText is running, the installer asks it to exit.
 
 The installation applies only to the current Windows user and does not require administrator rights. The program files are typically located under:
 
@@ -314,7 +315,7 @@ When btText needs to update the structure of an older database, it first saves a
 
 ### Uninstalling the Installed Version
 
-Uninstall btText via **Windows > Installed Apps** or the uninstallation command in the Start menu. Program files and shortcuts will be removed. Afterwards, the uninstaller optionally offers to delete the `%APPDATA%\btText` folder containing settings and the default database.
+Uninstall btText via **Windows > Installed Apps**. After removing the program files and shortcuts, the uninstaller asks whether you also want to delete the `%APPDATA%\btText` folder containing your settings and default database.
 
 Deleting the data is not activated by default and cannot be undone. If necessary, back up `data.db` before agreeing to the deletion. If the database is stored in a different location, it will not be removed.
 

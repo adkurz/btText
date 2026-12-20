@@ -2,6 +2,8 @@
 
 ## [v1.3.3] 
 
+- Changed: btText uses Inno Setup again. Updates keep your installation folder and your choices for starting btText at sign-in and creating a desktop shortcut.
+
 - Changed: btText now prevents you from saving conflicting hotstrings. For example, you cannot use `addr` and `addr.home` together because typing the period would trigger `addr`. You can still use `addr` and `address` together. At startup, btText warns you about existing conflicts and leaves your saved hotstrings unchanged.
 
 - Changed: All dependencies have been updated.

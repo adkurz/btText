@@ -101,7 +101,7 @@ dependencies as well:
 ## Build releases
 
 The Windows build script checks the project, runs the tests, and creates the
-portable application. With NSIS installed, it also creates the
+portable application. With Inno Setup 7 installed, it also creates the
 installer:
 
 ```powershell
@@ -114,9 +114,6 @@ To create only the portable release:
 .\build.ps1 -PortableOnly
 ```
 
-### Note to NSIS
-
-It is recommended to build the installer with this [unofficial version of NSIS](https://github.com/negrutiu/nsis) to get X64 installers.
 ## Project structure
 
 - btText.py: Application entry point
