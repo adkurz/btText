@@ -55,14 +55,14 @@ class CheckBuildRuntimeTests(unittest.TestCase):
             check_build_runtime.check_runtime()
 
     def test_accepts_required_wx_version(self):
-        with mock.patch.dict("sys.modules", {"wx": SimpleNamespace(__version__="4.3.2")}):
+        with mock.patch.dict("sys.modules", {"wx": SimpleNamespace(__version__="4.4.0")}):
             check_build_runtime.check_runtime(with_wx=True)
 
     def test_rejects_other_wx_versions(self):
-        for version in ("4.3.1", "4.3.3", "4.3.2a1"):
+        for version in ("4.3.2", "4.4.1", "4.4.0a1"):
             with self.subTest(version=version):
                 with mock.patch.dict("sys.modules", {"wx": SimpleNamespace(__version__=version)}):
-                    with self.assertRaisesRegex(RuntimeError, "wxPython 4.3.2"):
+                    with self.assertRaisesRegex(RuntimeError, r"wxPython 4\.4\.0"):
                         check_build_runtime.check_runtime(with_wx=True)
 
     def test_command_reports_import_failure_without_traceback(self):

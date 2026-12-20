@@ -1,5 +1,9 @@
 # Changelog for btText
 
+## [v1.3.3] 
+
+- Changed: All dependencies have been updated.
+
 ## [v1.3.2] 2026-11-01
 
 - Changed: Tab no longer acts as a hotstring boundary. Tab and Shift+Tab pass through unchanged and reset abbreviation matching, preventing accidental expansion in the next input field.

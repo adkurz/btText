@@ -1,5 +1,9 @@
 # Änderungsprotokoll für btText
 
+## [v1.3.3] 
+
+- Geändert: Alle Abhängigkeiten wurden aktualisiert.
+
 ## [v1.3.2] 01.11.2026
 
 - Geändert: Tab ist kein Endezeichen für Hotstrings mehr. Tab und Umschalt+Tab werden unverändert an die Zielanwendung weitergegeben und setzen die Kürzelerkennung zurück, damit im nächsten Eingabefeld keine versehentliche Erweiterung erfolgt.

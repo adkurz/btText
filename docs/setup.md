@@ -124,7 +124,7 @@ that directory, so back up the database first.
 ## Run from source
 
 Running from source is intended for development. It requires standard CPython
-3.15 for Windows x64 and wxPython 4.3.2. Other Python versions and free-threaded
+3.15 for Windows x64 and wxPython 4.4.0. Other Python versions and free-threaded
 builds are not supported. The project targets the
 current Python version as soon as its dependencies support it and does not add
 compatibility layers for older interpreters.
@@ -194,4 +194,4 @@ An existing `.venv` is reused only if it contains standard CPython 3.15 for
 Windows x64. The build stops before installing dependencies if the interpreter
 is unsupported. Recreate an older `.venv` with Python 3.15 before building;
 `-Python` selects the interpreter only when `.venv` is missing. The build also
-checks for wxPython 4.3.2 after installing dependencies.
+checks for wxPython 4.4.0 after installing dependencies.

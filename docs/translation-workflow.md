@@ -11,7 +11,7 @@ time, the PO file is compiled into an MO file that btText can load.
 
 From the repository root, create a virtual environment and install the
 development dependencies. This requires standard CPython 3.15 for Windows x64
-and wxPython 4.3.2:
+and wxPython 4.4.0:
 
 ```powershell
 py -3.15 -m venv .venv

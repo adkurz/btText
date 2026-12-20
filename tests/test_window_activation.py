@@ -96,8 +96,8 @@ class NativeInsertionWindowPlacementTestCase(unittest.TestCase):
                 try:
                     target.Show()
                     wx.Yield()
-                    if state == "maximized":
-                        target.Maximize()
+                    # Windows may initially show even a sized frame maximized.
+                    target.Maximize(state == "maximized")
                     wx.Yield()
                     self.assertEqual(target.IsMaximized(), state == "maximized")
                     position = tuple(target.GetPosition())

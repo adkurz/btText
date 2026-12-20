@@ -3,6 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from babel.messages.catalog import Catalog
+
 from tools import translations
 
 
@@ -164,20 +166,20 @@ class TranslationToolsTestCase(unittest.TestCase):
             )
 
     def test_catalog_plural_forms_must_match_its_language(self):
-        catalog_file = self._write_catalog_pair(
-            "fr",
-            "fr",
-            "nplurals=2; plural=(n != 1);",
-        )
+        wrong_forms = "nplurals=2; plural=(n != 1);"
+        expected_forms = Catalog(locale="fr").plural_forms
+        self.assertNotEqual(wrong_forms, expected_forms)
+        catalog_file = self._write_catalog_pair("fr", "fr", wrong_forms)
 
-        with self.assertRaisesRegex(
-            translations.TranslationCheckError,
-            "expected 'nplurals=2; plural=\\(n > 1\\);' for fr",
-        ):
+        with self.assertRaises(translations.TranslationCheckError) as raised:
             translations._validate_catalog(
                 self.template_file,
                 catalog_file,
             )
+        self.assertIn(
+            f"has plural forms {wrong_forms!r}, expected {expected_forms!r} for fr",
+            str(raised.exception),
+        )
 
     def test_untranslated_message_reports_its_source_locations(self):
         catalog_file = self._write_catalog_pair(

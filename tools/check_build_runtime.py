@@ -21,9 +21,9 @@ def check_runtime(*, with_wx: bool = False) -> None:
     if with_wx:
         import wx
 
-        if wx.__version__ != "4.3.2":
+        if wx.__version__ != "4.4.0":
             raise RuntimeError(
-                "btText builds require wxPython 4.3.2. "
+                "btText builds require wxPython 4.4.0. "
                 "Install requirements-dev.txt in .venv."
             )
 
