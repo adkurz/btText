@@ -1452,7 +1452,7 @@ class DatabaseMigrationTestCase(unittest.TestCase):
             database_file = Path(temporary_directory) / "version-four.db"
             model = DataModel(RecordingEventEmitter(), database_file)
             category = model.add_category(Category("Category"))
-            model.add_snippet(
+            first = model.add_snippet(
                 Snippet(
                     "First",
                     "First content",
@@ -1471,8 +1471,26 @@ class DatabaseMigrationTestCase(unittest.TestCase):
             model._connection.commit()
             model.close()
 
-            migrated = DataModel(RecordingEventEmitter(), database_file)
+            # Check the on-disk fixture before DataModel can migrate it. A rolled
+            # back setup would otherwise pass against the current schema.
+            with closing(sqlite3.connect(database_file)) as source:
+                self.assertEqual(source.execute("PRAGMA user_version").fetchone()[0], 4)
+                columns = {row[1] for row in source.execute("PRAGMA table_info(snippet)")}
+                self.assertNotIn("markdown_enabled", columns)
+                with self.assertRaises(sqlite3.IntegrityError) as duplicate:
+                    source.execute(
+                        "INSERT INTO snippet (name, content, category_id, hotstring) "
+                        "VALUES ('Second', 'Second content', ?, 'mfg')",
+                        (category.id,),
+                    )
+                self.assertEqual(
+                    duplicate.exception.sqlite_errorcode, sqlite3.SQLITE_CONSTRAINT_UNIQUE
+                )
+
+            migrated = DataModel(RecordingEventEmitter(), database_file, allow_create=False)
             resources.callback(migrated.close)
+            self.assertEqual(migrated._get_database_version(), DataModel.SCHEMA_VERSION)
+            self.assertEqual(migrated.get_snippet(first.id), first)
             second = migrated.add_snippet(
                 Snippet(
                     "Second",
@@ -1482,7 +1500,6 @@ class DatabaseMigrationTestCase(unittest.TestCase):
                 )
             )
 
-            self.assertEqual(migrated._get_database_version(), 6)
             self.assertEqual(second.hotstring, "mfg")
             with self.assertRaises(SnippetValidationError):
                 migrated.add_snippet(
