@@ -78,14 +78,16 @@ class CategoryTree(wx.TreeCtrl):
         """Rebuild the tree while preserving expansion and selection state."""
         # Rebuild after arbitrary model events, preserving visible tree state.
         selected_id = self.get_selected_id()
-        expanded_ids = {
+        expanded_ids = [
             category_id
             for category_id, item in self._items.items()
             if self.IsExpanded(item)
-        }
+        ]
         self._rebuilding = True
         try:
             with utils.frozen(self):
+                # Avoid a native selection change for each deleted ancestor.
+                self.Unselect()
                 self.DeleteChildren(self._root)
                 self._items.clear()
                 self._empty_item = None
@@ -102,7 +104,7 @@ class CategoryTree(wx.TreeCtrl):
                             summary.category.id,
                         )
                     )
-                self._append_children(self._root, None, summaries_by_parent)
+                self._append_children(summaries_by_parent)
                 if not self._items:
                     self._empty_item = self.AppendItem(
                         self._root,
@@ -112,7 +114,9 @@ class CategoryTree(wx.TreeCtrl):
                     )
                     self.SetItemData(self._empty_item, None)
                     self.SelectItem(self._empty_item)
-                for category_id in expanded_ids:
+                # Expand descendants while their parents are still collapsed
+                # to avoid repeatedly laying out a long visible branch.
+                for category_id in reversed(expanded_ids):
                     item = self._items.get(category_id)
                     if item is not None:
                         self.Expand(item)
@@ -122,18 +126,20 @@ class CategoryTree(wx.TreeCtrl):
             self._rebuilding = False
         self._ee.emit("category_tree.changed", self.get_selected_id())
 
-    def _append_children(self, parent_item, parent_id, summaries_by_parent):
-        """Recursively append the model children below a tree item."""
-        for summary in summaries_by_parent.get(parent_id, ()):
-            category = summary.category
-            item = self.AppendItem(
-                parent_item,
-                self._label(summary),
-                image=0,
-            )
-            self.SetItemData(item, category.id)
-            self._items[category.id] = item
-            self._append_children(item, category.id, summaries_by_parent)
+    def _append_children(self, summaries_by_parent):
+        """Append children in sorted depth-first order without recursive calls."""
+        pending = [
+            (self._root, summary)
+            for summary in reversed(summaries_by_parent.get(None, ()))
+        ]
+        while pending:
+            parent_item, summary = pending.pop()
+            category_id = summary.category.id
+            item = self.AppendItem(parent_item, self._label(summary), image=0)
+            self.SetItemData(item, category_id)
+            self._items[category_id] = item
+            for child in reversed(summaries_by_parent.get(category_id, ())):
+                pending.append((item, child))
 
     def get_selected_id(self):
         """Return the selected category ID, excluding placeholder items."""
@@ -149,7 +155,8 @@ class CategoryTree(wx.TreeCtrl):
             return False
         parent = self.GetItemParent(item)
         while parent.IsOk() and parent != self._root:
-            self.Expand(parent)
+            if not self.IsExpanded(parent):
+                self.Expand(parent)
             parent = self.GetItemParent(parent)
         if select:
             self.SelectItem(item)
@@ -158,7 +165,8 @@ class CategoryTree(wx.TreeCtrl):
 
     def selection_changed(self, event):
         """Publish the selected category for dependent views."""
-        if not self._rebuilding:
+        # Windows can send selection events while tearing down the native tree.
+        if self and not self._rebuilding:
             self._ee.emit("category_tree.changed", self.get_selected_id())
         event.Skip()
 

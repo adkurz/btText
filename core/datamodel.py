@@ -663,34 +663,45 @@ class DataModel:
 
     def _copy_category_contents(
         self,
-        connection,
+        connection: sqlite3.Connection,
         source_id: int,
         target_id: int,
     ) -> None:
-        """Recursively copy children and snippets, omitting hotstrings."""
-        connection.execute(
-            "INSERT INTO snippet "
-            "(category_id, name, content, weight, markdown_enabled) "
-            "SELECT ?, name, content, weight, markdown_enabled "
-            "FROM snippet WHERE category_id = ?",
-            (target_id, source_id),
-        )
-        for child in self.get_category_children(source_id):
-            new_child_id = connection.execute(
-                "INSERT INTO category (parent_id, name) VALUES (?, ?)",
-                (target_id, child.name),
-            ).lastrowid
-            self._copy_category_contents(connection, child.id, new_child_id)
+        """Pair each source category with its copy, omitting hotstrings."""
+        pending = [(source_id, target_id)]
+        while pending:
+            source_id, target_id = pending.pop()
+            connection.execute(
+                "INSERT INTO snippet "
+                "(category_id, name, content, weight, markdown_enabled) "
+                "SELECT ?, name, content, weight, markdown_enabled "
+                "FROM snippet WHERE category_id = ?",
+                (target_id, source_id),
+            )
+            for child in self.get_category_children(source_id):
+                new_child_id = connection.execute(
+                    "INSERT INTO category (parent_id, name) VALUES (?, ?)",
+                    (target_id, child.name),
+                ).lastrowid
+                pending.append((child.id, new_child_id))
 
     @_translate_sqlite_errors
     def delete_category(self, id: int) -> Category:
         """Delete a category and its complete subtree."""
         category = self.get_category(id)
         with self._connection as c:
-            # Keep the operation safe even for databases created while foreign
-            # key enforcement was disabled.
-            c.execute("DELETE FROM snippet WHERE category_id = ?", (id,))
-            c.execute("DELETE FROM category WHERE id = ?", (id,))
+            # Materialize the subtree before modifying it. Deleting leaves first
+            # keeps SQLite's cascade depth independent of the tree depth.
+            subtree = c.execute(
+                "WITH RECURSIVE subtree(id, depth) AS ("
+                "SELECT id, 0 FROM category WHERE id = ? "
+                "UNION ALL SELECT c.id, subtree.depth + 1 FROM category c "
+                "JOIN subtree ON c.parent_id = subtree.id"
+                ") SELECT id FROM subtree ORDER BY depth DESC",
+                (id,),
+            ).fetchall()
+            c.executemany("DELETE FROM snippet WHERE category_id = ?", subtree)
+            c.executemany("DELETE FROM category WHERE id = ?", subtree)
         self.ee.emit("category.deleted", id)
         return category
 

@@ -584,6 +584,81 @@ class DataModelTestCase(unittest.TestCase):
         with self.assertRaises(CategoryValidationError):
             self.model.copy_category(source.id, child.id)
 
+    def _create_deep_branch(self, depth: int = 2000) -> Snippet:
+        with self.model._connection as connection:
+            connection.executemany(
+                "INSERT INTO category (id, parent_id, name) VALUES (?, ?, ?)",
+                (
+                    (i, i - 1 if i > 1 else None, f"Level {i}")
+                    for i in range(1, depth + 1)
+                ),
+            )
+        return self.model.add_snippet(
+            Snippet("Leaf", "**Text**", depth, 3, hotstring=";leaf", markdown_enabled=True)
+        )
+
+    def test_deep_category_copy_survives_reopen(self):
+        original = self._create_deep_branch()
+        destination = self.model.add_category(Category("Destination"))
+        self.events.events.clear()
+        copied = self.model.copy_category(1, destination.id)
+        self.assertEqual(self.events.events, [("category.added", copied)])
+        self.model.close()
+
+        with closing(DataModel(self.events, self.database_file, allow_create=False)) as model:
+            self.assertEqual(model.get_category_subtree_stats(copied.id), (1999, 1))
+            self.assertEqual(model.get_snippet(original.id), original)
+            (duplicate,) = (
+                s for s in model.search_snippets("Leaf") if s.id != original.id
+            )
+            self.assertEqual(
+                model.get_category_path(duplicate.category_id),
+                "Destination / " + model.get_category_path(original.category_id),
+            )
+            self.assertEqual(duplicate.content, original.content)
+            self.assertEqual(duplicate.weight, original.weight)
+            self.assertTrue(duplicate.markdown_enabled)
+            self.assertIsNone(duplicate.hotstring)
+
+    def test_deep_category_deletion_preserves_other_branches_after_reopen(self):
+        self._create_deep_branch(depth=2001)
+        sibling = self.model.add_category(Category("Sibling", parent_id=1))
+        kept = self.model.add_snippet(Snippet("Kept", "Content", sibling.id))
+        self.events.events.clear()
+        self.model.delete_category(2)
+        self.assertEqual(self.events.events, [("category.deleted", 2)])
+        self.model.close()
+
+        with closing(DataModel(self.events, self.database_file, allow_create=False)) as model:
+            self.assertEqual(model.get_category_subtree_stats(1), (1, 1))
+            self.assertEqual(model.get_snippet(kept.id), kept)
+            self.assertEqual(model.get_hotstring_snippets(), ())
+
+    def test_failed_subtree_operations_roll_back_without_events(self):
+        root = self.model.add_category(Category("Root"))
+        child = self.model.add_category(Category("Child", parent_id=root.id))
+        leaf = self.model.add_snippet(Snippet("Leaf", "Text", child.id))
+        destination = self.model.add_category(Category("Destination"))
+        with self.model._connection as connection:
+            connection.execute(
+                "CREATE TEMP TRIGGER fail_copy BEFORE INSERT ON snippet "
+                "BEGIN SELECT RAISE(ABORT, 'copy failed'); END"
+            )
+            connection.execute(
+                "CREATE TEMP TRIGGER fail_delete BEFORE DELETE ON category "
+                "WHEN OLD.parent_id IS NULL "
+                "BEGIN SELECT RAISE(ABORT, 'delete failed'); END"
+            )
+        self.events.events.clear()
+        with self.assertRaisesRegex(DataModelError, "copy failed"):
+            self.model.copy_category(root.id, destination.id)
+        self.assertEqual(self.model.get_category_subtree_stats(destination.id), (0, 0))
+        with self.assertRaisesRegex(DataModelError, "delete failed"):
+            self.model.delete_category(root.id)
+        self.assertEqual(self.model.get_category(child.id), child)
+        self.assertEqual(self.model.get_snippet(leaf.id), leaf)
+        self.assertEqual(self.events.events, [])
+
     def test_multiple_snippets_can_be_moved_and_copied_atomically(self):
         source = self.model.add_category(Category("Source"))
         destination = self.model.add_category(Category("Destination"))
