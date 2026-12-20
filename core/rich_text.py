@@ -4,6 +4,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from html import unescape
 from html.entities import html5
+import logging
 import re
 from xml.etree import ElementTree
 from urllib.parse import quote, urlsplit
@@ -13,8 +14,11 @@ from markdown import util as markdown_util
 from markdown.extensions import Extension
 from markdown.treeprocessors import Treeprocessor
 
+from core.user_errors import UserFacingError
 from core.variables import RenderedSnippet
 
+
+logger = logging.getLogger("bttext.rich_text")
 
 _ALLOWED_LINK_SCHEMES = frozenset(("http", "https", "mailto"))
 _AMP_ENTITY_RE = re.compile(
@@ -22,6 +26,10 @@ _AMP_ENTITY_RE = re.compile(
     + r"([a-zA-Z][a-zA-Z0-9]*|#[0-9]+|#x[0-9a-fA-F]+);"
 )
 _ATTRIBUTE_ENTITY_RE = re.compile(r"&([a-zA-Z][a-zA-Z0-9]*|#[0-9]+|#x[0-9a-fA-F]+);")
+
+
+class MarkdownRenderingError(UserFacingError):
+    """Report a failed conversion without exposing the resolved snippet."""
 
 
 @dataclass(frozen=True)
@@ -79,7 +87,20 @@ def render_clipboard_content(
     if rendered.cursor_offset_from_end is not None:
         raise ValueError("Markdown content must not contain a cursor instruction.")
 
-    root = _parse_markdown_tree(rendered.text)
+    try:
+        return _render_markdown(rendered.text)
+    except (ValueError, RecursionError, OverflowError) as error:
+        # Parser messages can contain snippet text or resolved clipboard values.
+        logger.error("Markdown rendering failed (%s)", type(error).__name__)
+        raise MarkdownRenderingError(
+            "markdown_rendering_failed",
+            "Markdown rendering failed.",
+        ) from error
+
+
+def _render_markdown(source: str) -> ClipboardContent:
+    """Build all representations from the same sanitized Markdown tree."""
+    root = _parse_markdown_tree(source)
     _sanitize_links(root)
     _replace_images_with_alt_text(root)
     plain_text = _render_plain_text(root)

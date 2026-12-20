@@ -6,7 +6,7 @@ import wx
 
 from platform_support import clipboard, clipboard_paste
 from core import datamodel
-from core.rich_text import ClipboardContent, render_clipboard_content
+from core.rich_text import ClipboardContent
 from core.error_messages import format_user_error
 from core.events import EventEmitter
 from core.variables import (
@@ -20,7 +20,7 @@ from ui.drag_drop import start_internal_drag
 from ui.snippet_editor import SnippetEditor
 from ui.transfer import TransferBuffer, TransferService
 from ui.variable_dialog import VariableSuggestion
-from ui.variable_resolver import show_variable_error
+from ui.variable_resolver import prepare_snippet_content, show_variable_error
 
 CONTENT_PREVIEW_LENGTH = 40
 
@@ -305,8 +305,8 @@ class SnippetList(wx.ListView):
         except datamodel.DataModelError as error:
             self._show_clipboard_error(error)
             return
-        content = render_clipboard_content(rendered, snippet.markdown_enabled)
-        if not self._copy_content(content):
+        content = prepare_snippet_content(self, rendered, snippet.markdown_enabled)
+        if content is None or not self._copy_content(content):
             return
         # Translators: Status after a resolved snippet's text was copied to the
         # Windows clipboard.

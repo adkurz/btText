@@ -347,6 +347,11 @@ _FORMATTERS: dict[str, ErrorFormatter] = {
         "The variable 'cursor' cannot be used when Markdown formatting is "
         "enabled. Disable Markdown formatting or remove the variable."
     ),
+    # Translators: Formatting failed after resolving the snippet's variables.
+    "markdown_rendering_failed": lambda parameters: _(
+        "btText could not format this snippet as Markdown. "
+        "Check the content or disable Markdown formatting."
+    ),
     # Translators: Validation error when a global shortcut contains an
     # unsupported keyboard key.
     "hotkey_key_unsupported": lambda parameters: _(

@@ -5,7 +5,6 @@ from collections.abc import Callable
 import wx
 
 from core import datamodel
-from core.rich_text import render_clipboard_content
 from core.events import EventEmitter
 import ui.validators as validators
 from core.error_messages import format_user_error
@@ -21,7 +20,7 @@ from ui.variable_dialog import (
     VariablePreviewDialog,
     VariableSuggestion,
 )
-from ui.variable_resolver import show_variable_error
+from ui.variable_resolver import prepare_snippet_content, show_variable_error
 
 
 class SnippetEditor(wx.Dialog):
@@ -288,12 +287,11 @@ class SnippetEditor(wx.Dialog):
         )
         if rendered is None:
             return
-        preview_text = render_clipboard_content(
-            rendered,
-            markdown_enabled,
-        ).plain_text
+        content = prepare_snippet_content(self, rendered, markdown_enabled)
+        if content is None:
+            return
         with utils.managed_dialog(
-            VariablePreviewDialog(self, preview_text)
+            VariablePreviewDialog(self, content.plain_text)
         ) as dialog:
             dialog.ShowModal()
 

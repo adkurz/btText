@@ -18,6 +18,8 @@
 
 - Behoben: Wenn nach einem Hotstring schnell weitergetippt oder eine Variablenabfrage abgebrochen wird, bleibt das eingegebene Leerzeichen oder Satzzeichen erhalten. Das Drücken der Umschalttaste allein bricht die Erweiterung nicht mehr ab.
 
+- Behoben: Kann btText einen Markdown-Textbaustein nicht konvertieren, zeigt es bei der Vorschau, beim Kopieren, beim Einfügen und bei Hotstrings eine Fehlermeldung an. Die Zwischenablage bleibt unverändert. Beim manuellen Einfügen bleibt das Hauptfenster geöffnet, bei einer automatischen Erweiterung bleibt das Kürzel stehen.
+
 ## [v1.3.2] 01.11.2026
 
 - Geändert: Tab ist kein Endezeichen für Hotstrings mehr. Tab und Umschalt+Tab werden unverändert an die Zielanwendung weitergegeben und setzen die Kürzelerkennung zurück, damit im nächsten Eingabefeld keine versehentliche Erweiterung erfolgt.

@@ -18,6 +18,8 @@
 
 - Fixed: If typing continues quickly after a hotstring or a variable query is canceled, the entered space or punctuation mark is retained. Pressing the Shift key alone no longer cancels the extension.
 
+- Fixed: If btText cannot convert a Markdown snippet, it displays an error message during preview, copying, pasting, and with hotstrings. The clipboard remains unchanged. When pasting manually, the main window remains open; with automatic expansion, the abbreviation remains.
+
 ## [v1.3.2] 2026-11-01
 
 - Changed: Tab no longer acts as a hotstring boundary. Tab and Shift+Tab pass through unchanged and reset abbreviation matching, preventing accidental expansion in the next input field.

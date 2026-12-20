@@ -1,8 +1,11 @@
+import sys
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 from core.rich_text import (
     ClipboardContent,
+    MarkdownRenderingError,
     _render_plain_text,
     render_clipboard_content,
 )
@@ -10,6 +13,34 @@ from core.variables import RenderedSnippet
 
 
 class RichTextRenderingTestCase(unittest.TestCase):
+    def test_oversized_numeric_entity_reports_a_markdown_error(self):
+        self.addCleanup(sys.set_int_max_str_digits, sys.get_int_max_str_digits())
+        sys.set_int_max_str_digits(4300)
+        rendered = RenderedSnippet("&#" + "1" * 5000 + ";")
+        with (
+            self.assertLogs("bttext.rich_text", level="ERROR") as logs,
+            self.assertRaises(MarkdownRenderingError) as raised,
+        ):
+            render_clipboard_content(rendered, True)
+
+        self.assertEqual(raised.exception.code, "markdown_rendering_failed")
+        self.assertIsInstance(raised.exception.__cause__, ValueError)
+        self.assertIn("ValueError", logs.output[0])
+        self.assertEqual(render_clipboard_content(rendered, False).plain_text, rendered.text)
+
+    def test_late_format_errors_do_not_log_resolved_text_or_parser_messages(self):
+        for failure in (RecursionError, OverflowError):
+            with (
+                self.subTest(failure=failure),
+                patch("core.rich_text._render_rtf", side_effect=failure("private detail")),
+                self.assertLogs("bttext.rich_text", level="ERROR") as logs,
+                self.assertRaises(MarkdownRenderingError) as raised,
+            ):
+                render_clipboard_content(RenderedSnippet("private text"), True)
+            self.assertIn(failure.__name__, logs.output[0])
+            self.assertNotIn("private", str(logs.output))
+            self.assertNotIn("private", str(raised.exception))
+
     def test_blank_markdown_produces_empty_clipboard_representations(self):
         for source in ("", " ", "\t\r\n", "\u00a0"):
             with self.subTest(source=source):

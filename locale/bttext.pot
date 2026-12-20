@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: btText 1.3.2\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 16:15+0100\n"
+"POT-Creation-Date: 2026-12-20 16:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -441,51 +441,56 @@ msgstr ""
 msgid "The variable 'cursor' cannot be used when Markdown formatting is enabled. Disable Markdown formatting or remove the variable."
 msgstr ""
 
+#. Translators: Formatting failed after resolving the snippet's variables.
+#: core/error_messages.py:352
+msgid "btText could not format this snippet as Markdown. Check the content or disable Markdown formatting."
+msgstr ""
+
 #. Translators: Validation error when a global shortcut contains an
 #. unsupported keyboard key.
-#: core/error_messages.py:353
+#: core/error_messages.py:358
 msgid "The shortcut contains an unsupported key."
 msgstr ""
 
 #. Translators: Validation error when a global shortcut has no Ctrl, Shift,
 #. Alt, or Windows modifier.
-#: core/error_messages.py:358
+#: core/error_messages.py:363
 msgid "The shortcut requires at least one modifier."
 msgstr ""
 
 #. Translators: Validation error when a shortcut from settings cannot be
 #. parsed.
-#: core/error_messages.py:362
+#: core/error_messages.py:367
 msgid "The shortcut has an invalid format."
 msgstr ""
 
 #. Translators: Validation error when a shortcut repeats the same modifier.
-#: core/error_messages.py:366
+#: core/error_messages.py:371
 msgid "The shortcut contains a duplicate modifier."
 msgstr ""
 
 #. Translators: Validation error when a shortcut has zero or multiple main
 #. keys.
-#: core/error_messages.py:370
+#: core/error_messages.py:375
 msgid "The shortcut must contain exactly one key."
 msgstr ""
 
 #. Translators: Validation error when a key cannot be used for a global
 #. shortcut.
-#: core/error_messages.py:374
+#: core/error_messages.py:379
 msgid "This key cannot be used as a shortcut."
 msgstr ""
 
 #. Translators: Settings error when the selected UI language has no installed
 #. gettext catalog.
-#: core/error_messages.py:379
+#: core/error_messages.py:384
 msgid "No translation catalog is available for the selected language."
 msgstr ""
 
 #. Translators: Startup warning after a damaged translation catalog forced
 #. btText to continue in English. {language} is a locale code such as de;
 #. {reason} is a technical catalog-loading error.
-#: core/error_messages.py:385
+#: core/error_messages.py:390
 #, python-brace-format
 msgid ""
 "The translation catalog for {language} could not be loaded. btText will continue in English.\n"
@@ -494,13 +499,13 @@ msgid ""
 msgstr ""
 
 #. Translators: Settings error when the saved UI language code is malformed.
-#: core/error_messages.py:393
+#: core/error_messages.py:398
 msgid "The language setting has an invalid format."
 msgstr ""
 
 #. Translators: Safe fallback when no specific localized application-error
 #. message is available.
-#: core/error_messages.py:408
+#: core/error_messages.py:413
 msgid "An unexpected application error occurred."
 msgstr ""
 
@@ -789,7 +794,7 @@ msgstr ""
 #. Translators: Snippet-editor button that discards unsaved changes and
 #. Translators: Button that closes the variable picker without inserting.
 #: ui/database_selection.py:57 ui/search_dialog.py:62 ui/settings_dialog.py:73
-#: ui/snippet_editor.py:176 ui/variable_dialog.py:257
+#: ui/snippet_editor.py:175 ui/variable_dialog.py:257
 msgid "&Cancel"
 msgstr ""
 
@@ -817,14 +822,14 @@ msgstr ""
 
 #. Translators: Title for a failure to monitor or expand a
 #. globally typed snippet hotstring.
-#: ui/hotstring_controller.py:88 ui/hotstring_controller.py:119
-#: ui/hotstring_controller.py:292
+#: ui/hotstring_controller.py:91 ui/hotstring_controller.py:122
+#: ui/hotstring_controller.py:299
 msgid "Hotstring error"
 msgstr ""
 
 #. Translators: Hotstring matching is paused after a database
 #. read failure. {reason} describes the database error.
-#: ui/hotstring_controller.py:116
+#: ui/hotstring_controller.py:119
 #, python-brace-format
 msgid ""
 "btText could not reload hotstrings. Hotstrings are paused. Save a snippet or restart btText to try again.\n"
@@ -1008,18 +1013,18 @@ msgstr ""
 
 #. Translators: Title of an error inserting a snippet externally.
 #. Translators: Title of an error while pasting copied or cut items.
-#: ui/paste_controller.py:159 ui/paste_controller.py:223 ui/snippet_list.py:430
+#: ui/paste_controller.py:159 ui/paste_controller.py:225 ui/snippet_list.py:430
 msgid "Paste error"
 msgstr ""
 
 #. Translators: Title for a failed cursor instruction after paste.
-#: ui/paste_controller.py:234
+#: ui/paste_controller.py:236
 msgid "Cursor movement error"
 msgstr ""
 
 #. Translators: Error after inserting a snippet when restoring the
 #. user's old clipboard repeatedly failed. {} is a technical error.
-#: ui/paste_controller.py:292
+#: ui/paste_controller.py:294
 #, python-brace-format
 msgid ""
 "The previous clipboard contents could not be restored after multiple attempts. The clipboard may still contain the inserted snippet.\n"
@@ -1029,7 +1034,7 @@ msgstr ""
 
 #. Translators: Title of an error restoring the user's clipboard
 #. after a snippet was inserted.
-#: ui/paste_controller.py:298
+#: ui/paste_controller.py:300
 msgid "Clipboard restore error"
 msgstr ""
 
@@ -1379,87 +1384,87 @@ msgid "Win"
 msgstr ""
 
 #. Translators: Window title for creating a snippet.
-#: ui/snippet_editor.py:49
+#: ui/snippet_editor.py:48
 msgid "Add snippet"
 msgstr ""
 
 #. Translators: Window title for changing an existing snippet.
-#: ui/snippet_editor.py:52
+#: ui/snippet_editor.py:51
 msgid "Edit snippet"
 msgstr ""
 
 #. Translators: Label for the editable snippet name. "&" marks the
 #. keyboard mnemonic for the adjacent text field.
-#: ui/snippet_editor.py:69
+#: ui/snippet_editor.py:68
 msgid "&Name"
 msgstr ""
 
 #. Translators: Label for the category in which the snippet is stored.
 #. "&" marks the mnemonic for the adjacent category selector.
-#: ui/snippet_editor.py:75
+#: ui/snippet_editor.py:74
 msgid "&Category"
 msgstr ""
 
 #. Translators: Group label for the snippet's ranking in search
 #. results. "&" marks the keyboard mnemonic.
-#: ui/snippet_editor.py:99
+#: ui/snippet_editor.py:98
 msgid "&Weight"
 msgstr ""
 
 #. Translators: Label for the optional abbreviation that expands after
 #. the user types a boundary key. "&" marks the keyboard mnemonic.
-#: ui/snippet_editor.py:104
+#: ui/snippet_editor.py:103
 msgid "&Hotstring"
 msgstr ""
 
 #. Translators: Hint explaining when an optional hotstring expands.
-#: ui/snippet_editor.py:108
+#: ui/snippet_editor.py:107
 msgid "Optional; expands after Space, Enter, or punctuation"
 msgstr ""
 
 #. Translators: Label for the snippet text that will be inserted.
 #. "&" marks the mnemonic for the adjacent multiline editor.
-#: ui/snippet_editor.py:112
+#: ui/snippet_editor.py:111
 msgid "C&ontent"
 msgstr ""
 
 #. Translators: Snippet-editor button that opens the variable picker.
 #. "&" marks the keyboard mnemonic.
-#: ui/snippet_editor.py:122
+#: ui/snippet_editor.py:121
 msgid "Insert &variable..."
 msgstr ""
 
 #. Translators: Checkbox enabling Markdown formatting for one snippet.
-#: ui/snippet_editor.py:128
+#: ui/snippet_editor.py:127
 msgid "Enable &Markdown formatting"
 msgstr ""
 
 #. Translators: Snippet-editor button that previews resolved variables.
 #. "&" marks the keyboard mnemonic.
-#: ui/snippet_editor.py:134
+#: ui/snippet_editor.py:133
 msgid "&Preview..."
 msgstr ""
 
 #. Translators: Snippet-editor button that saves the snippet and closes
 #. the dialog. "&" marks the keyboard mnemonic.
-#: ui/snippet_editor.py:172
+#: ui/snippet_editor.py:171
 msgid "&Save"
 msgstr ""
 
 #. Translators: Confirmation shown when closing the snippet
 #. editor would discard changes made since it was opened.
-#: ui/snippet_editor.py:246
+#: ui/snippet_editor.py:245
 msgid "Do you want to discard the unsaved changes?"
 msgstr ""
 
 #. Translators: Title of the unsaved-changes confirmation in the
 #. snippet editor.
-#: ui/snippet_editor.py:249
+#: ui/snippet_editor.py:248
 msgid "Discard unsaved changes?"
 msgstr ""
 
 #. Translators: Title of a dialog reporting invalid form input.
-#: ui/snippet_editor.py:364 ui/validators.py:29
+#: ui/snippet_editor.py:362 ui/validators.py:29
 msgid "Validation error"
 msgstr ""
 
@@ -1817,9 +1822,14 @@ msgstr ""
 msgid "Resolved snippet text"
 msgstr ""
 
+#. Translators: Title for a failure to format a Markdown snippet.
+#: ui/variable_resolver.py:175
+msgid "Markdown error"
+msgstr ""
+
 #. Translators: Title for a variable error that prevents a snippet from
 #. being inserted manually or expanded through a hotstring.
-#: ui/variable_resolver.py:159
+#: ui/variable_resolver.py:188
 msgid "Variable error"
 msgstr ""
 

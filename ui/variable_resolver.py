@@ -8,6 +8,11 @@ import i18n
 import wx
 
 from core.error_messages import format_user_error
+from core.rich_text import (
+    ClipboardContent,
+    MarkdownRenderingError,
+    render_clipboard_content,
+)
 from core.variables import (
     RenderedSnippet,
     ResolutionContext,
@@ -148,6 +153,30 @@ class SnippetVariableResolver:
             return dialog.get_values()
         finally:
             dialog.Destroy()
+
+
+def prepare_snippet_content(
+    parent: wx.Window,
+    rendered: RenderedSnippet,
+    markdown_enabled: bool,
+    *,
+    before_error: Callable[[], None] | None = None,
+) -> ClipboardContent | None:
+    """Format resolved text before changing the clipboard or hiding the frame."""
+    try:
+        return render_clipboard_content(rendered, markdown_enabled)
+    except MarkdownRenderingError as error:
+        # Restore any suppressed hotstring input before the dialog takes focus.
+        if before_error is not None:
+            before_error()
+        wx.MessageBox(
+            format_user_error(error),
+            # Translators: Title for a failure to format a Markdown snippet.
+            _("Markdown error"),
+            wx.OK | wx.ICON_ERROR,
+            parent,
+        )
+        return None
 
 
 def show_variable_error(parent: wx.Window, error: VariableError) -> None:

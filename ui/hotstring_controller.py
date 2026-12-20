@@ -11,7 +11,6 @@ from core.app_settings import AppSettings
 from core.error_messages import format_user_error
 from core.events import EventEmitter
 from core.hotstrings import HotstringExpansionCancelled, HotstringExpansionError
-from core.rich_text import render_clipboard_content
 from core.variables import (
     VariableError,
     VariableRenderingCancelled,
@@ -30,7 +29,11 @@ from platform_support.clipboard_paste import (
     ClipboardRestoreError,
     PendingPaste,
 )
-from ui.variable_resolver import SnippetRenderer, show_variable_error
+from ui.variable_resolver import (
+    SnippetRenderer,
+    prepare_snippet_content,
+    show_variable_error,
+)
 
 
 HOTSTRING_SOUND_FILENAME = "hotstring.wav"
@@ -216,10 +219,14 @@ class HotstringController:
             restore_input()
             show_variable_error(self._parent, error)
             return
+        content = prepare_snippet_content(
+            self._parent, rendered, snippet.markdown_enabled, before_error=restore_input,
+        )
+        if content is None:
+            return
         pending = None
         # Some editors trim trailing spaces on paste. Replay the boundary
         # after Ctrl+V in the same input batch, outside all clipboard formats.
-        content = render_clipboard_content(rendered, snippet.markdown_enabled)
         replay_key = boundary_key if settings.preserve_hotstring_boundary else None
         try:
             pending = hotstring_expansion.expand_hotstring(

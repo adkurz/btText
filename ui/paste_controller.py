@@ -8,7 +8,7 @@ import time
 import wx
 
 from core import datamodel
-from core.rich_text import ClipboardContent, render_clipboard_content
+from core.rich_text import ClipboardContent
 from core.error_messages import format_user_error
 from core.variables import (
     RenderedSnippet,
@@ -17,7 +17,7 @@ from core.variables import (
 )
 from i18n import _
 from platform_support import clipboard, clipboard_paste, keyboard_input, windows
-from ui.variable_resolver import show_variable_error
+from ui.variable_resolver import prepare_snippet_content, show_variable_error
 
 CLIPBOARD_RESTORE_DELAY_MS = 500
 PASTE_AFTER_HIDE_DELAY_MS = 50
@@ -188,8 +188,10 @@ class PasteController:
         # A modal input dialog may have processed an application exit request.
         if self._closed:
             return
+        content = prepare_snippet_content(self._parent, rendered, snippet.markdown_enabled)
+        if content is None:
+            return
         self._before_paste()
-        content = render_clipboard_content(rendered, snippet.markdown_enabled)
         wx.CallLater(
             PASTE_AFTER_HIDE_DELAY_MS,
             self._paste_after_hide,
