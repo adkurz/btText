@@ -2,8 +2,6 @@ import gettext
 import unittest
 from pathlib import Path
 
-import info
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_FILE = PROJECT_ROOT / "locale" / "bttext.pot"
 GERMAN_CATALOG = PROJECT_ROOT / "locale" / "de" / "LC_MESSAGES" / "bttext.po"
@@ -22,10 +20,7 @@ class TranslationCatalogsTestCase(unittest.TestCase):
     def test_template_contains_project_metadata_and_translator_guidance(self):
         template = TEMPLATE_FILE.read_text(encoding="utf-8")
 
-        self.assertIn(
-            "Project-Id-Version: btText {}".format(info.version),
-            template,
-        )
+        self.assertIn('"Project-Id-Version: btText\\n"', template)
         self.assertIn("#. Translators:", template)
         self.assertIn('msgctxt "snippet weight"', template)
         self.assertIn("msgid_plural", template)
@@ -61,6 +56,7 @@ class TranslationCatalogsTestCase(unittest.TestCase):
     def test_german_catalog_has_locale_metadata_and_relative_locations(self):
         catalog = GERMAN_CATALOG.read_text(encoding="utf-8")
 
+        self.assertIn('"Project-Id-Version: btText\\n"', catalog)
         self.assertIn('"Language: de\\n"', catalog)
         self.assertIn(
             '"Plural-Forms: nplurals=2; plural=(n != 1);\\n"',

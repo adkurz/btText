@@ -77,6 +77,10 @@ class TranslationToolsTestCase(unittest.TestCase):
     @patch("tools.translations.importlib.util.find_spec", return_value=object())
     @patch("tools.translations.subprocess.run")
     def test_extract_uses_deterministic_babel_options(self, run, find_spec):
+        self.template_file.parent.mkdir(parents=True)
+        self.template_file.write_text(
+            '"Project-Id-Version: btText VERSION\\n"\n', encoding="utf-8"
+        )
         translations.extract()
 
         command = run.call_args.args[0]
@@ -96,12 +100,23 @@ class TranslationToolsTestCase(unittest.TestCase):
         self.assertIn("--no-wrap", command)
         self.assertIn("--project", command)
         self.assertIn("btText", command)
-        self.assertIn("--version", command)
+        self.assertNotIn("--version", command)
         self.assertIn("--copyright-holder", command)
         self.assertNotIn("--omit-header", command)
         self.assertIn("pgettext:1c,2", command)
         self.assertEqual(command[-1], ".")
         run.assert_called_once()
+        self.assertEqual(
+            self.template_file.read_text(encoding="utf-8"),
+            '"Project-Id-Version: btText\\n"\n',
+        )
+
+    def test_version_change_does_not_require_catalog_updates(self):
+        translations.MAPPING_FILE.write_text("[python: **.py]\n", encoding="utf-8")
+        (self.project_root / "example.py").write_text('_("Hello")\n', encoding="utf-8")
+        translations.extract()
+        with patch.object(translations.info, "version", "99.0.0"):
+            translations.check_catalogs()
 
     @patch("tools.translations.importlib.util.find_spec", return_value=None)
     def test_missing_babel_has_an_actionable_error(self, find_spec):
@@ -111,16 +126,26 @@ class TranslationToolsTestCase(unittest.TestCase):
         ):
             translations.extract()
 
-    @patch("tools.translations._run_babel")
-    def test_new_language_can_be_initialized_without_code_changes(self, run):
+    def test_new_language_can_be_initialized_without_code_changes(self):
         self.template_file.parent.mkdir(parents=True)
-        self.template_file.touch()
+        self.template_file.write_text(
+            'msgid ""\nmsgstr ""\n'
+            '"Project-Id-Version: btText\\n"\n'
+            '"Content-Type: text/plain; charset=utf-8\\n"\n\n'
+            'msgid "Hello"\nmsgstr ""\n',
+            encoding="utf-8",
+        )
 
         translations.initialize_catalog("pt-BR")
 
-        command = run.call_args.args[0]
-        self.assertIn("init", command)
-        self.assertIn("pt_BR", command)
+        catalog = self.locale_directory / "pt_BR" / "LC_MESSAGES" / "bttext.po"
+        header = '"Project-Id-Version: btText\\n"'
+        contents = catalog.read_text(encoding="utf-8")
+        self.assertIn('"Language: pt_BR\\n"', contents)
+        self.assertIn(header, contents)
+
+        translations.update_catalogs()
+        self.assertIn(header, catalog.read_text(encoding="utf-8"))
 
     @patch("tools.translations._run_babel")
     def test_existing_catalog_is_not_overwritten(self, run):

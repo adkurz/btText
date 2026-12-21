@@ -49,6 +49,20 @@ def _run_babel(arguments: Sequence[str]) -> None:
         ) from error
 
 
+def _set_project_header(path: Path) -> None:
+    """Keep only the project name in Babel's Project-Id-Version header."""
+    # Babel inserts VERSION on extraction and an extra space on later writes.
+    contents = path.read_text(encoding="utf-8")
+    header = contents.partition("\n\n")[0]
+    for line in header.splitlines():
+        if line.startswith('"Project-Id-Version:'):
+            project = f'"Project-Id-Version: {info.name}\\n"'
+            if line != project:
+                updated = contents.replace(line, project, 1)
+                path.write_text(updated, encoding="utf-8", newline="\n")
+            return
+
+
 def extract(output_file: Path | None = None) -> None:
     """Extract source messages into a deterministic POT template."""
     if output_file is None:
@@ -73,13 +87,12 @@ def extract(output_file: Path | None = None) -> None:
             "--no-wrap",
             "--project",
             info.name,
-            "--version",
-            info.version,
             "--copyright-holder",
             info.author,
             ".",
         )
     )
+    _set_project_header(output_file)
 
 
 def initialize_catalog(language: str) -> None:
@@ -117,6 +130,7 @@ def initialize_catalog(language: str) -> None:
             "--no-wrap",
         )
     )
+    _set_project_header(catalog_file)
 
 
 def update_catalogs() -> None:
@@ -135,6 +149,8 @@ def update_catalogs() -> None:
             "--no-wrap",
         )
     )
+    for catalog_file in _catalog_files():
+        _set_project_header(catalog_file)
 
 
 def compile_catalogs() -> None:
