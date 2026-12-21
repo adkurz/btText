@@ -1,6 +1,6 @@
 # Changelog for btText
 
-## [v1.3.3] 
+## [v1.3.3] 2026-12-21
 
 - Changed: btText uses Inno Setup again. Updates keep your installation folder and your choices for starting btText at sign-in and creating a desktop shortcut.
 
@@ -8,9 +8,9 @@
 
 - Changed: All dependencies have been updated.
 
-- Fixed: Opening a current btText database restored from an SQL dump now preserves the category hierarchy, hotstrings and Markdown settings even when the schema version is missing.
-
 - Changed: Before upgrading an older database, btText checks its structure and saves a `.bak` backup in the same folder. If btText cannot identify the structure or if the backup or upgrade fails, the database remains unchanged.
+
+- Fixed: Opening a current btText database restored from an SQL dump now preserves the category hierarchy, hotstrings and Markdown settings even when the schema version is missing.
 
 - Fixed: Creating a snippet in the current category now selects only the new snippet, so pressing Enter inserts its text. Enter and F2 do nothing when multiple snippets are selected.
 

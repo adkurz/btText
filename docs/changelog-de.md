@@ -1,6 +1,6 @@
 # Änderungsprotokoll für btText
 
-## [v1.3.3] 
+## [v1.3.3] 21.12.2026
 
 - Geändert: btText verwendet wieder Inno Setup. Beim Update bleiben der bisherige Installationsordner sowie die Einstellungen für Autostart und Desktop-Verknüpfung erhalten.
 
@@ -8,9 +8,9 @@
 
 - Geändert: Alle Abhängigkeiten wurden aktualisiert.
 
-- Behoben: Beim Öffnen einer aus einem SQL-Dump wiederhergestellten aktuellen btText-Datenbank bleiben die Kategoriehierarchie, Hotstrings und Markdown-Einstellungen auch dann erhalten, wenn die Schemaversion fehlt.
-
 - Geändert: Vor der Aktualisierung einer älteren Datenbank prüft btText deren Struktur und legt im selben Ordner eine Sicherungskopie mit der Endung `.bak` an. Ist die Struktur unklar oder schlägt die Sicherung oder die Aktualisierung fehl, bleibt die Datenbank unverändert.
+
+- Behoben: Beim Öffnen einer aus einem SQL-Dump wiederhergestellten aktuellen btText-Datenbank bleiben die Kategoriehierarchie, Hotstrings und Markdown-Einstellungen auch dann erhalten, wenn die Schemaversion fehlt.
 
 - Behoben: Nach dem Anlegen eines Textbausteins in der aktuellen Kategorie ist nur der neue Baustein ausgewählt. So fügt die Eingabetaste den neuen Text ein. Bei Mehrfachauswahl bleiben die Eingabetaste und F2 ohne Wirkung.
 
