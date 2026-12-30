@@ -34,13 +34,8 @@ class TranslationCatalogsTestCase(unittest.TestCase):
             template,
         )
         self.assertIn(
-            "#. Translators: Settings-dialog button that saves and activates "
-            "pending",
-            template,
-        )
-        self.assertIn(
-            "#. changes without closing the dialog. "
-            '"&" marks the keyboard mnemonic.',
+            "#. Translators: Label for the user-interface language selector.\n"
+            '#. "&" marks the keyboard mnemonic for the adjacent choice control.',
             template,
         )
         for block in self._message_blocks(template):
@@ -71,7 +66,7 @@ class TranslationCatalogsTestCase(unittest.TestCase):
             translation = gettext.GNUTranslations(catalog_file)
 
         self.assertEqual(translation.gettext("&Snippets"), "&Textbausteine")
-        self.assertEqual(translation.gettext("&Apply"), "Ü&bernehmen")
+        self.assertEqual(translation.gettext("Keyboard"), "Tastatur")
         self.assertEqual(
             translation.ngettext(
                 "Deleted {count} snippet.",
@@ -103,12 +98,17 @@ class TranslationCatalogsTestCase(unittest.TestCase):
             ),
             ("&Search", "Search &results", "&Show snippet", "&Cancel"),
             (
-                "&General",
-                "&Keyboard",
                 "&Language",
-                "&OK",
-                "&Cancel",
-                "&Apply",
+                "Include copied snippet &text in the Windows clipboard history",
+                "Allow copied snippet text to be stored in the Windows &cloud",
+            ),
+            (
+                "&Enable hotstrings",
+                "&Keep the ending character after expansion",
+                "Show a Windows &notification after expansion",
+                "Play a &sound after expansion",
+            ),
+            (
                 "Current &hotkey",
                 "&Record new shortcut",
                 "Cancel &recording",

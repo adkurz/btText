@@ -21,7 +21,7 @@ from ui.snippet_list import SnippetList
 
 class ApplicationMenuTestCase(unittest.TestCase):
     @patch("ui.main_frame.SettingsDialog")
-    def test_settings_command_passes_the_current_settings_object(self, dialog_class):
+    def test_settings_command_opens_editor_with_live_controller(self, dialog_class):
         settings = AppSettings(database_file="selected.db", language="de")
         controller = Mock(settings=settings)
         frame = SimpleNamespace(
@@ -31,23 +31,8 @@ class ApplicationMenuTestCase(unittest.TestCase):
 
         MainFrame.on_settings(frame, Mock())
 
-        dialog_class.assert_called_once()
-        args = dialog_class.call_args.args
-        self.assertEqual(args[:3], (frame, settings, ("en",)))
-        self.assertEqual(args[4], controller.suspend_hotkey)
-        dialog = dialog_class.return_value
-        draft = AppSettings(language="en")
-        args[3](draft)
-        controller.apply.assert_called_once_with(draft, parent=dialog)
-        dialog.IsShown.return_value = True
-        args[5]()
-        controller.resume_hotkey.assert_called_once_with(parent=dialog)
-        controller.resume_hotkey.reset_mock()
-        dialog.IsShown.return_value = False
-        args[5]()
-        controller.resume_hotkey.assert_called_once_with(parent=frame)
-        dialog.ShowModal.assert_called_once_with()
-        dialog.Destroy.assert_called_once_with()
+        dialog_class.assert_called_once_with(controller, ("en",))
+        dialog_class.return_value.show.assert_called_once_with(frame)
 
     @patch("ui.main_frame.DatabaseLocationDialog")
     def test_database_location_command_shows_active_database(self, dialog_class):

@@ -589,27 +589,12 @@ class MainFrame(sc.SizedFrame):
     def on_settings(self, event: wx.CommandEvent):
         """Open the settings dialog."""
         locale_directory = self._settings_store.locale_directory
-        settings = self._settings_controller.settings
         available_languages = (
             i18n.get_available_languages(locale_directory)
             if locale_directory is not None
             else (i18n.DEFAULT_LANGUAGE,)
         )
-        with utils.managed_dialog(
-            SettingsDialog(
-                self,
-                settings,
-                available_languages,
-                # Native error dialogs must be owned by the modal settings
-                # dialog so Windows restores activation to it on dismissal.
-                lambda draft: self._settings_controller.apply(draft, parent=dialog),
-                self._settings_controller.suspend_hotkey,
-                lambda: self._settings_controller.resume_hotkey(
-                    parent=dialog if dialog.IsShown() else self
-                ),
-            )
-        ) as dialog:
-            dialog.ShowModal()
+        SettingsDialog(self._settings_controller, available_languages).show(self)
 
     def _create_statusbar(self):
         """Create the status bar used by cross-view notifications."""

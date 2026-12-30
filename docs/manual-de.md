@@ -269,11 +269,17 @@ btText überwacht die Tastatur nur, wenn Hotstrings in den Einstellungen aktivie
 
 ## Einstellungen
 
+Mit dem Schalter **OK** speichern Sie die Änderungen auf allen Registerkarten. Mit **Abbrechen** verwerfen Sie die Änderungen. Wenn das Speichern fehlschlägt, bleibt das Fenster geöffnet und Ihre Eingaben bleiben erhalten.
+
 ### Allgemein
 
 - **Sprache**: Ändert die Sprache der Benutzeroberfläche. Die Änderung wird erst nach einem Neustart des Programms wirksam.
 - **Kopierten Textbaustein im Windows-Zwischenablageverlauf speichern**: Ist diese Einstellung aktiviert, wird ein über btText kopierter Textbaustein im Windows-Zwischenablageverlauf gespeichert. Dies betrifft beide Kopierbefehle im Kontextmenü sowie die Tastenkombination `Strg`+`Umschalt`+`C`.
 - **Kopierte Textbausteine in der Windows-Cloud speichern**: Erlaubt die Synchronisierung kopierter Textbausteine über die Windows-Cloud-Zwischenablage. Dies betrifft beide Kopierbefehle im Kontextmenü sowie die Tastenkombination `Strg`+`Umschalt`+`C`.
+
+### Design
+
+- **Darstellung**: Legt das Farbschema von btText fest. Sie können die **Systemeinstellung**, **Hell** oder **Dunkel** auswählen. Die Änderung wird nach einem Neustart des Programms wirksam.
 
 ### Hotstrings
 
@@ -281,10 +287,6 @@ btText überwacht die Tastatur nur, wenn Hotstrings in den Einstellungen aktivie
 - **Endezeichen nach der Erweiterung erhalten**: Nach dem Einfügen des Textbausteins sendet btText das auslösende Leerzeichen, Satzzeichen oder die Taste `Eingabe` als Tastendruck. In einem Chat kann `Eingabe` die Nachricht sofort abschicken. Deaktivieren Sie die Option, wenn das Endezeichen bei erfolgreicher Erweiterung entfallen soll.
 - **Nach der Erweiterung eine Windows-Benachrichtigung anzeigen**: Zeigt nach erfolgreicher Erweiterung eine Benachrichtigung im Windows-Infobereich an.
 - **Nach der Erweiterung einen Sound abspielen**: Spielt nach einer erfolgreichen Erweiterung eine akustische Bestätigung ab. Diese Einstellung ist standardmäßig deaktiviert.
-
-### Design
-
-- **Darstellung**: Legt das Farbschema von btText fest. Sie können die **Systemeinstellung**, **Hell** oder **Dunkel** auswählen. Die Änderung wird nach einem Neustart des Programms wirksam.
 
 ### Tastatur
 
@@ -294,7 +296,7 @@ Die globale Tastenkombination blendet das btText-Hauptfenster ein oder aus. Stan
 Strg+Umschalt+Alt+T
 ```
 
-Eine globale Tastenkombination muss mindestens eine Modifikatortaste (`Strg`, `Umschalt`, `Alt` oder die Windows-Taste) und genau eine weitere Taste enthalten. Wählen Sie **Neue Tastenkombination aufzeichnen**, drücken Sie die gewünschte Kombination und bestätigen Sie mit **Übernehmen** oder **OK**. `Esc` bricht die Aufzeichnung ab. Ist die Kombination bereits von einem anderen Programm belegt, behält btText die bisherige Kombination bei.
+Eine globale Tastenkombination muss mindestens eine Modifikatortaste (`Strg`, `Umschalt`, `Alt` oder die Windows-Taste) und genau eine weitere Taste enthalten. Wählen Sie **Neue Tastenkombination aufzeichnen**, drücken Sie die gewünschte Kombination und bestätigen Sie mit **OK**. `Esc` bricht die Aufzeichnung ab. Ist die Kombination bereits von einem anderen Programm belegt, behält btText die bisherige Kombination bei.
 
 btText berücksichtigt Änderungen des aktiven Windows-Tastaturlayouts und registriert die globale Tastenkombination bei Bedarf neu. Nicht jede bereits von Windows oder einem anderen Programm belegte Kombination kann verwendet werden.
 

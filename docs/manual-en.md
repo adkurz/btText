@@ -268,6 +268,8 @@ btText only monitors the keyboard if "Enable hotstrings" is activated in the set
 
 ## Settings
 
+Choose **OK** to save changes on all tabs or **Cancel** to discard them. If saving fails, the window stays open and keeps your changes.
+
 ### General (Allgemein)
 
 - **Language** (Sprache): Changes the user interface language. The change only takes effect after restarting the program.
@@ -275,16 +277,16 @@ btText only monitors the keyboard if "Enable hotstrings" is activated in the set
 
 - **Save copied text snippets in the Windows Cloud** (Kopierte Textbausteine in der Windows-Cloud speichern): Allows synchronization of copied text snippets via the Windows cloud clipboard. This applies to either clipboard context-menu command and the shortcut `Ctrl`+`Shift`+`C`.
 
+### Design
+
+- **Appearance** (Darstellung): Sets the color scheme of btText. You can select **System setting** (Systemeinstellung), **Light** (Hell), or **Dark** (Dunkel). The change takes effect after restarting the program.
+
 ### Hotstrings
 
 - **Enable hotstrings** (Hotstrings aktivieren): Turns automatic monitoring on or off.
 - **Retain end character after expansion** (Endezeichen nach der Erweiterung erhalten): After pasting the snippet, btText sends the triggering space, punctuation mark, or `Enter` as a keystroke. In a chat, `Enter` can send the message immediately. Turn this option off to omit the end character on successful expansion.
 - **Show Windows notification after expansion** (Nach der Erweiterung eine Windows-Benachrichtigung anzeigen): Displays a notification in the Windows system tray after successful expansion.
 - **Play a sound after expansion** (Nach der Erweiterung einen Sound abspielen): Plays an audible confirmation after a successful expansion. This setting is disabled by default.
-
-### Design
-
-- **Appearance** (Darstellung): Sets the color scheme of btText. You can select **System setting** (Systemeinstellung), **Light** (Hell), or **Dark** (Dunkel). The change takes effect after restarting the program.
 
 ### Keyboard (Tastatur)
 
@@ -294,7 +296,7 @@ The global keyboard shortcut shows/hides the btText main window. By default, thi
 Ctrl+Shift+Alt+T
 ```
 
-A global keyboard shortcut must contain at least one modifier key (`Ctrl`, `Shift`, `Alt`, or the Windows key) and exactly one other key. Select **Record new combination** (Neue Tastenkombination aufzeichnen), press the desired combination, and confirm with **Apply** (Übernehmen) or **OK**. `Esc` cancels the recording. If the combination is already used by another program, btText will retain its previous combination.
+A global keyboard shortcut must contain at least one modifier key (`Ctrl`, `Shift`, `Alt`, or the Windows key) and exactly one other key. Select **Record new shortcut** (Neue Tastenkombination aufzeichnen), press the desired combination, and confirm with **OK**. `Esc` cancels the recording. If the combination is already used by another program, btText will retain its previous combination.
 
 btText takes changes in the active Windows keyboard layout into account and re-registers the global keyboard shortcut if necessary. Not every combination used by Windows or another program can be used.
 

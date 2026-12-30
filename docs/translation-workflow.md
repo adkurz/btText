@@ -120,11 +120,11 @@ changed.
 A typical entry looks like this:
 
 ```po
-#. Translators: Settings-dialog button that saves and activates pending
-#. changes without closing the dialog. "&" marks the keyboard mnemonic.
-#: ui/settings_dialog.py:71
-msgid "&Apply"
-msgstr "Ü&bernehmen"
+#. Translators: Label for the user-interface language selector.
+#. "&" marks the keyboard mnemonic for the adjacent choice control.
+#: ui/settings_dialog.py:140
+msgid "&Language"
+msgstr "&Sprache"
 ```
 
 - `Translators:` explains where the text appears and what it does.
@@ -161,7 +161,7 @@ include:
 
 - `snippet` → `Textbaustein`
 - `snippets` → `Textbausteine`
-- `Apply` → `Übernehmen`
+- `Keyboard` → `Tastatur`
 
 ### Preserve placeholders exactly
 
@@ -220,8 +220,8 @@ for the target language.
 In wxPython labels, `&` marks the following character as a keyboard mnemonic:
 
 ```text
-&Apply → Alt+A
-Ü&bernehmen → Alt+B
+&Language → Alt+L
+&Sprache → Alt+S
 ```
 
 If the source contains a mnemonic, the translation must also contain exactly
@@ -232,7 +232,7 @@ Check these groups separately:
 
 - main-window headings and menus;
 - search-dialog fields and buttons;
-- settings tabs, fields, and buttons;
+- fields and buttons on each settings page;
 - text-snippet editor fields and buttons.
 
 A mnemonic may be reused in a different dialog because those controls are not
@@ -266,7 +266,7 @@ Run btText:
 .\.venv\Scripts\python.exe btText.py
 ```
 
-Open **Settings > General**, select the language, choose **Apply** or **OK**, and
+Open **Settings > General**, select the language, choose **OK**, and
 restart btText. Check all translated windows, menus, dialogs, status messages,
 plural messages, shortcuts, and mnemonics.
 

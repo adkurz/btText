@@ -4,124 +4,151 @@ from collections.abc import Callable
 import dataclasses
 
 import wx
+from wx.lib.scrolledpanel import ScrolledPanel
 
-from core.app_settings import (
-    APPEARANCE_DARK,
-    APPEARANCE_LIGHT,
-    APPEARANCE_SYSTEM,
-    AppSettings,
-)
+from core.app_settings import APPEARANCES, AppSettings
 from core.error_messages import format_user_error
 from core.shortcuts import DEFAULT_TOGGLE_HOTKEY
 from i18n import SYSTEM_LANGUAGE, _, get_language_display_name
-from ui.hotkey_recorder import hotkey_from_event, is_modifier_event
-from ui.shortcut_display import format_hotkey
 from ui.controls import FocusableReadOnlyTextCtrl
+from ui.hotkey_recorder import hotkey_from_event, is_modifier_event
+from ui.settings_controller import SettingsController
+from ui.shortcut_display import format_hotkey
 
 
-class SettingsDialog(wx.Dialog):
-    """Edit and apply an immutable draft of the application settings."""
+class _PropertyPageAccessible(wx.Accessible):
+    """Report the tab name and property page role for the panel itself."""
+
+    def __init__(self, panel: ScrolledPanel, name: str):
+        super().__init__(panel)
+        self._name = name
+
+    def GetName(self, childId: int) -> tuple[wx.AccStatus, str]:
+        if childId == wx.ACC_SELF:
+            return wx.ACC_OK, self._name
+        return super().GetName(childId)
+
+    def GetRole(self, childId: int) -> tuple[wx.AccStatus, wx.AccRole]:
+        if childId == wx.ACC_SELF:
+            return wx.ACC_OK, wx.ROLE_SYSTEM_PROPERTYPAGE
+        return super().GetRole(childId)
+
+
+def _create_panel(
+    parent: wx.Window, name: str, build: Callable[[ScrolledPanel], None]
+) -> ScrolledPanel:
+    panel = ScrolledPanel(parent)
+    panel.SetAccessible(_PropertyPageAccessible(panel, name))
+    build(panel)
+    panel.SetupScrolling()
+    return panel
+
+
+class _GeneralPage(wx.StockPreferencesPage):
+    def __init__(self, build: Callable[[ScrolledPanel], None]):
+        super().__init__(wx.StockPreferencesPage.Kind_General)
+        self._build = build
+
+    def CreateWindow(self, parent: wx.Window) -> wx.Window:
+        return _create_panel(parent, self.GetName(), self._build)
+
+
+class _SettingsPage(wx.PreferencesPage):
+    def __init__(self, name: str, build: Callable[[ScrolledPanel], None]):
+        super().__init__()
+        self._name = name
+        self._build = build
+
+    def GetName(self) -> str:
+        return self._name
+
+    def CreateWindow(self, parent: wx.Window) -> wx.Window:
+        return _create_panel(parent, self.GetName(), self._build)
+
+
+class SettingsDialog:
+    """Edit one settings draft in the modal Windows preferences editor."""
 
     def __init__(
-        self,
-        parent,
-        settings: AppSettings,
-        available_languages: tuple[str, ...],
-        apply_settings: Callable[[AppSettings], bool],
-        begin_recording: Callable[[], None],
-        end_recording: Callable[[], None],
+        self, controller: SettingsController, available_languages: tuple[str, ...]
     ):
-        """Build settings pages and install hotkey-recording callbacks."""
-        super().__init__(
-            parent,
-            # Translators: Window title for application settings.
-            title=_("Settings"),
-            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
-        )
-        self._current_settings = settings
-        self._draft_settings = settings
-        self._force_hotkey_apply = False
+        self._controller = controller
         self._available_languages = available_languages
-        self._apply_settings = apply_settings
-        self._begin_recording = begin_recording
-        self._end_recording = end_recording
+
+    def show(self, parent: wx.Window | None) -> None:
+        self._settings = self._controller.settings
+        self._hotkey = self._settings.toggle_window_hotkey
+        self._force_hotkey_apply = False
         self._recording = False
 
-        self.notebook = wx.Notebook(self)
-        self.general_page = self._create_general_page(self.notebook)
-        # Translators: Tab for general application settings such as language.
-        # "&" marks the keyboard mnemonic.
-        self.notebook.AddPage(self.general_page, _("&General"))
-        self.design_page = self._create_design_page(self.notebook)
+        # Translators: Window title for application settings.
+        editor = wx.PreferencesEditor(_("Settings"))
+        editor.AddPage(_GeneralPage(self._create_general_page))
         # Translators: Tab for selecting the application's visual appearance.
-        # "&" marks the keyboard mnemonic.
-        self.notebook.AddPage(self.design_page, _("&Design"))
-        self.hotstrings_page = self._create_hotstrings_page(self.notebook)
+        editor.AddPage(_SettingsPage(_("Design"), self._create_design_page))
         # Translators: Tab for configuring automatic snippet hotstrings.
-        # "&" marks the keyboard mnemonic.
-        self.notebook.AddPage(self.hotstrings_page, _("&Hotstrings"))
-        self.hotkey_page = self._create_hotkey_page(self.notebook)
+        editor.AddPage(_SettingsPage(_("Hotstrings"), self._create_hotstrings_page))
         # Translators: Tab for configuring the global keyboard shortcut.
-        # "&" marks the keyboard mnemonic.
-        self.notebook.AddPage(self.hotkey_page, _("&Keyboard"))
+        editor.AddPage(_SettingsPage(_("Keyboard"), self._create_hotkey_page))
+        try:
+            editor.Show(parent)
+        finally:
+            # Cancel and window close can destroy the controls during recording.
+            if self._recording:
+                self._recording = False
+                self._controller.resume_hotkey()
 
-        # Translators: Settings-dialog button that saves pending changes and
-        # closes the dialog. "&" marks the keyboard mnemonic.
-        self.ok_button = wx.Button(self, wx.ID_OK, _("&OK"))
-        # Translators: Settings-dialog button that discards pending changes and
-        # closes the dialog. "&" marks the keyboard mnemonic.
-        self.cancel_button = wx.Button(self, wx.ID_CANCEL, _("&Cancel"))
-        # Translators: Settings-dialog button that saves and activates pending
-        # changes without closing the dialog. "&" marks the keyboard mnemonic.
-        self.apply_button = wx.Button(self, wx.ID_APPLY, _("&Apply"))
-        self.apply_button.Enable(False)
+    def _on_init_dialog(self, event: wx.InitDialogEvent) -> None:
+        """Configure the native dialog once wxMSW has created its buttons."""
+        dialog = self.dialog
+        dialog.Unbind(wx.EVT_INIT_DIALOG, handler=self._on_init_dialog)
+        dialog.SetWindowStyleFlag(dialog.GetWindowStyleFlag() | wx.RESIZE_BORDER)
+        dialog.SetMinSize(dialog.FromDIP((620, 430)))
+        dialog.SetSize(dialog.FromDIP((720, 500)))
+        dialog.CentreOnParent()
+        dialog.Bind(wx.EVT_BUTTON, self._on_ok, id=wx.ID_OK)
+        dialog.Bind(wx.EVT_CHAR_HOOK, self._on_character)
+        self.notebook.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self._on_page_changed)
+        self.notebook.SetFocus()
+        wx.CallAfter(self._notify_initial_tab_focus, self.notebook)
+        event.Skip()
 
-        button_sizer = wx.StdDialogButtonSizer()
-        button_sizer.AddButton(self.ok_button)
-        button_sizer.AddButton(self.cancel_button)
-        button_sizer.AddButton(self.apply_button)
-        button_sizer.Realize()
-        self.SetAffirmativeId(wx.ID_OK)
-        self.ok_button.SetDefault()
+    @staticmethod
+    def _notify_initial_tab_focus(notebook: wx.Notebook) -> None:
+        """Report the focused tab after Windows finishes activating the dialog."""
+        if not notebook or not notebook.IsShownOnScreen() or not notebook.HasFocus():
+            return
+        # On opening, Windows reports only the tab list (child 0). MSAA
+        # identifies the first tab as child 1, just as on arrow navigation.
+        if notebook.GetSelection() == 0:
+            wx.Accessible.NotifyEvent(
+                wx.ACC_EVENT_OBJECT_FOCUS, notebook, wx.OBJID_CLIENT, 1
+            )
 
-        dialog_sizer = wx.BoxSizer(wx.VERTICAL)
-        dialog_sizer.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 10)
-        dialog_sizer.Add(
-            button_sizer,
-            0,
-            wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.BOTTOM,
-            10,
-        )
-        self.SetSizer(dialog_sizer)
-        self.SetMinSize(self.FromDIP((620, 430)))
-        self.SetSize(self.FromDIP((720, 500)))
-        self.CentreOnParent()
+    def _on_page_changed(self, event: wx.BookCtrlEvent) -> None:
+        """Stop capturing keys on a hidden page and leave focus to wx."""
+        self._cancel_recording()
+        event.Skip()
 
-        self.Bind(wx.EVT_CHAR_HOOK, self._on_character)
-        self.ok_button.Bind(wx.EVT_BUTTON, self._on_ok)
-        self.apply_button.Bind(wx.EVT_BUTTON, self._on_apply)
-
-    def _create_general_page(self, notebook: wx.Notebook) -> wx.Panel:
-        """Create controls for selecting the user-interface language."""
-        page = wx.Panel(notebook, style=wx.TAB_TRAVERSAL)
+    def _create_general_page(self, page: ScrolledPanel) -> None:
+        """Create controls for language and clipboard privacy."""
+        self.notebook = page.GetParent()
+        self.dialog = page.GetTopLevelParent()
+        self.dialog.Bind(wx.EVT_INIT_DIALOG, self._on_init_dialog)
         # Translators: Label for the user-interface language selector.
         # "&" marks the keyboard mnemonic for the adjacent choice control.
         language_label = wx.StaticText(page, label=_("&Language"))
-        language_values = (
-            SYSTEM_LANGUAGE,
-            *self._available_languages,
-        )
+        self._language_values = (SYSTEM_LANGUAGE, *self._available_languages)
+        # A catalog removed since startup must not reset the saved choice on OK.
+        if self._settings.language not in self._language_values:
+            self._language_values += (self._settings.language,)
         language_labels = tuple(
-            get_language_display_name(language, wx) for language in language_values
+            get_language_display_name(language, wx) for language in self._language_values
         )
         self.language_choice = wx.Choice(page, choices=language_labels)
-        try:
-            selection = language_values.index(self._draft_settings.language)
-        except ValueError:
-            selection = 0
-        self.language_choice.SetSelection(selection)
-        self.language_choice.Bind(wx.EVT_CHOICE, self._on_language_changed)
-        self._language_values = language_values
+        self.language_choice.SetSelection(
+            self._language_values.index(self._settings.language)
+        )
 
         restart_note = wx.StaticText(
             page,
@@ -139,11 +166,7 @@ class SettingsDialog(wx.Dialog):
             label=_("Include copied snippet &text in the Windows clipboard history"),
         )
         self.clipboard_history_checkbox.SetValue(
-            self._draft_settings.include_copied_text_in_clipboard_history
-        )
-        self.clipboard_history_checkbox.Bind(
-            wx.EVT_CHECKBOX,
-            self._on_clipboard_history_changed,
+            self._settings.include_copied_text_in_clipboard_history
         )
         self.cloud_clipboard_checkbox = wx.CheckBox(
             page,
@@ -153,11 +176,7 @@ class SettingsDialog(wx.Dialog):
             label=_("Allow copied snippet text to be stored in the Windows &cloud"),
         )
         self.cloud_clipboard_checkbox.SetValue(
-            self._draft_settings.allow_copied_text_cloud_upload
-        )
-        self.cloud_clipboard_checkbox.Bind(
-            wx.EVT_CHECKBOX,
-            self._on_cloud_clipboard_changed,
+            self._settings.allow_copied_text_cloud_upload
         )
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(language_label, 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
@@ -186,16 +205,9 @@ class SettingsDialog(wx.Dialog):
             12,
         )
         page.SetSizer(sizer)
-        return page
 
-    def _create_design_page(self, notebook: wx.Notebook) -> wx.Panel:
+    def _create_design_page(self, page: ScrolledPanel) -> None:
         """Create controls for selecting the application appearance."""
-        page = wx.Panel(notebook, style=wx.TAB_TRAVERSAL)
-        self._appearance_values = (
-            APPEARANCE_SYSTEM,
-            APPEARANCE_LIGHT,
-            APPEARANCE_DARK,
-        )
         self.appearance_choice = wx.RadioBox(
             page,
             # Translators: Group label for choosing the light or dark design.
@@ -213,14 +225,10 @@ class SettingsDialog(wx.Dialog):
             style=wx.RA_SPECIFY_COLS,
         )
         try:
-            selection = self._appearance_values.index(self._draft_settings.appearance)
+            selection = APPEARANCES.index(self._settings.appearance)
         except ValueError:
             selection = 0
         self.appearance_choice.SetSelection(selection)
-        self.appearance_choice.Bind(
-            wx.EVT_RADIOBOX,
-            self._on_appearance_changed,
-        )
         restart_note = wx.StaticText(
             page,
             # Translators: Explains when a newly selected design is loaded.
@@ -242,11 +250,9 @@ class SettingsDialog(wx.Dialog):
             12,
         )
         page.SetSizer(sizer)
-        return page
 
-    def _create_hotstrings_page(self, notebook: wx.Notebook) -> wx.Panel:
+    def _create_hotstrings_page(self, page: ScrolledPanel) -> None:
         """Create controls for automatic snippet expansion."""
-        page = wx.Panel(notebook, style=wx.TAB_TRAVERSAL)
         description = wx.StaticText(
             page,
             # Translators: Explanation on the hotstring settings page.
@@ -262,8 +268,7 @@ class SettingsDialog(wx.Dialog):
             # hotstrings. "&" marks the keyboard mnemonic.
             label=_("&Enable hotstrings"),
         )
-        self.hotstrings_checkbox.SetValue(self._draft_settings.hotstrings_enabled)
-        self.hotstrings_checkbox.Bind(wx.EVT_CHECKBOX, self._on_hotstrings_changed)
+        self.hotstrings_checkbox.SetValue(self._settings.hotstrings_enabled)
         self.preserve_hotstring_boundary_checkbox = wx.CheckBox(
             page,
             # Translators: Hotstring setting that keeps the typed Space, Enter,
@@ -271,11 +276,7 @@ class SettingsDialog(wx.Dialog):
             label=_("&Keep the ending character after expansion"),
         )
         self.preserve_hotstring_boundary_checkbox.SetValue(
-            self._draft_settings.preserve_hotstring_boundary
-        )
-        self.preserve_hotstring_boundary_checkbox.Bind(
-            wx.EVT_CHECKBOX,
-            self._on_preserve_hotstring_boundary_changed,
+            self._settings.preserve_hotstring_boundary
         )
         self.notify_hotstring_expansion_checkbox = wx.CheckBox(
             page,
@@ -284,11 +285,7 @@ class SettingsDialog(wx.Dialog):
             label=_("Show a Windows &notification after expansion"),
         )
         self.notify_hotstring_expansion_checkbox.SetValue(
-            self._draft_settings.notify_hotstring_expansion
-        )
-        self.notify_hotstring_expansion_checkbox.Bind(
-            wx.EVT_CHECKBOX,
-            self._on_notify_hotstring_expansion_changed,
+            self._settings.notify_hotstring_expansion
         )
         self.play_hotstring_sound_checkbox = wx.CheckBox(
             page,
@@ -297,11 +294,7 @@ class SettingsDialog(wx.Dialog):
             label=_("Play a &sound after expansion"),
         )
         self.play_hotstring_sound_checkbox.SetValue(
-            self._draft_settings.play_hotstring_sound
-        )
-        self.play_hotstring_sound_checkbox.Bind(
-            wx.EVT_CHECKBOX,
-            self._on_play_hotstring_sound_changed,
+            self._settings.play_hotstring_sound
         )
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(description, 0, wx.EXPAND | wx.ALL, 12)
@@ -330,89 +323,9 @@ class SettingsDialog(wx.Dialog):
             12,
         )
         page.SetSizer(sizer)
-        return page
 
-    def _on_language_changed(self, event: wx.CommandEvent):
-        """Store the pending language selected in the choice control."""
-        selection = self.language_choice.GetSelection()
-        if selection != wx.NOT_FOUND:
-            self._draft_settings = dataclasses.replace(
-                self._draft_settings, language=self._language_values[selection]
-            )
-        self._update_apply_button()
-
-    def _on_appearance_changed(self, event: wx.CommandEvent):
-        """Store the pending application appearance."""
-        selection = self.appearance_choice.GetSelection()
-        if selection != wx.NOT_FOUND:
-            self._draft_settings = dataclasses.replace(
-                self._draft_settings, appearance=self._appearance_values[selection]
-            )
-        self._update_apply_button()
-
-    def _on_clipboard_history_changed(self, event: wx.CommandEvent):
-        """Store whether copied snippet text may enter clipboard history."""
-        self._draft_settings = dataclasses.replace(
-            self._draft_settings,
-            include_copied_text_in_clipboard_history=(
-                self.clipboard_history_checkbox.GetValue()
-            ),
-        )
-        self._update_apply_button()
-
-    def _on_cloud_clipboard_changed(self, event: wx.CommandEvent):
-        """Store whether copied snippet text may enter the cloud clipboard."""
-        self._draft_settings = dataclasses.replace(
-            self._draft_settings,
-            allow_copied_text_cloud_upload=self.cloud_clipboard_checkbox.GetValue(),
-        )
-        self._update_apply_button()
-
-    def _on_hotstrings_changed(self, event: wx.CommandEvent):
-        """Store whether automatic hotstring expansion is enabled."""
-        self._draft_settings = dataclasses.replace(
-            self._draft_settings, hotstrings_enabled=self.hotstrings_checkbox.GetValue()
-        )
-        self._update_apply_button()
-
-    def _on_preserve_hotstring_boundary_changed(self, event: wx.CommandEvent):
-        """Store whether the typed expansion boundary should be replayed."""
-        self._draft_settings = dataclasses.replace(
-            self._draft_settings,
-            preserve_hotstring_boundary=(
-                self.preserve_hotstring_boundary_checkbox.GetValue()
-            ),
-        )
-        self._update_apply_button()
-
-    def _on_notify_hotstring_expansion_changed(self, event: wx.CommandEvent):
-        """Store whether successful expansions should show a notification."""
-        self._draft_settings = dataclasses.replace(
-            self._draft_settings,
-            notify_hotstring_expansion=(
-                self.notify_hotstring_expansion_checkbox.GetValue()
-            ),
-        )
-        self._update_apply_button()
-
-    def _on_play_hotstring_sound_changed(self, event: wx.CommandEvent):
-        """Store whether successful expansions should play a sound."""
-        self._draft_settings = dataclasses.replace(
-            self._draft_settings,
-            play_hotstring_sound=self.play_hotstring_sound_checkbox.GetValue(),
-        )
-        self._update_apply_button()
-
-    def _update_apply_button(self):
-        """Enable Apply when the draft differs or hotkey activation is requested."""
-        self.apply_button.Enable(
-            self._force_hotkey_apply
-            or self._draft_settings != self._current_settings
-        )
-
-    def _create_hotkey_page(self, notebook: wx.Notebook) -> wx.Panel:
+    def _create_hotkey_page(self, page: ScrolledPanel) -> None:
         """Create controls for displaying and recording the global hotkey."""
-        page = wx.Panel(notebook, style=wx.TAB_TRAVERSAL)
         description = wx.StaticText(
             page,
             # Translators: Settings-page explanation of the global shortcut and
@@ -430,7 +343,7 @@ class SettingsDialog(wx.Dialog):
         hotkey_label = wx.StaticText(page, label=_("Current &hotkey"))
         self.hotkey_display = FocusableReadOnlyTextCtrl(
             page,
-            value=format_hotkey(self._draft_settings.toggle_window_hotkey),
+            value=format_hotkey(self._hotkey),
         )
         self.hotkey_display.SetName(
             # Translators: Accessible name for the read-only field displaying
@@ -460,7 +373,6 @@ class SettingsDialog(wx.Dialog):
         # the pending setting. "&" marks the keyboard mnemonic.
         default_button = wx.Button(page, label=_("Use &default"))
         default_button.Bind(wx.EVT_BUTTON, self._use_default)
-        self.hotkey_display.MoveBeforeInTabOrder(self.record_button)
 
         self.recording_status = wx.StaticText(
             page,
@@ -493,14 +405,13 @@ class SettingsDialog(wx.Dialog):
             12,
         )
         page.SetSizer(sizer)
-        return page
 
     def _start_recording(self, event: wx.CommandEvent):
         """Suspend the global binding and begin capturing key events."""
         # Release the global registration while the dialog captures its keys.
         if self._recording:
             return
-        self._begin_recording()
+        self._controller.suspend_hotkey()
         self._recording = True
         # Translators: Temporary button label while btText waits for the user to
         # press a new global shortcut.
@@ -546,13 +457,11 @@ class SettingsDialog(wx.Dialog):
         self.recording_status.SetLabel(status)
         self.recording_status.Wrap(540)
         if was_recording:
-            self._end_recording()
+            self._controller.resume_hotkey(parent=self.dialog)
 
     def _on_character(self, event: wx.KeyEvent):
         """Interpret one captured key event as navigation or a hotkey."""
         if not self._recording:
-            if self._handle_hotkey_display_navigation(event):
-                return
             event.Skip()
             return
 
@@ -560,11 +469,7 @@ class SettingsDialog(wx.Dialog):
         if key_code == wx.WXK_ESCAPE:
             self._cancel_recording()
             return
-        if key_code == wx.WXK_TAB:
-            self._cancel_recording()
-            event.Skip()
-            return
-        if event.AltDown() and key_code == wx.WXK_F4:
+        if key_code == wx.WXK_TAB or (event.AltDown() and key_code == wx.WXK_F4):
             self._cancel_recording()
             event.Skip()
             return
@@ -584,89 +489,52 @@ class SettingsDialog(wx.Dialog):
             )
             return
 
-        self._draft_settings = dataclasses.replace(
-            self._draft_settings, toggle_window_hotkey=hotkey
-        )
+        self._hotkey = hotkey
         self.hotkey_display.SetValue(format_hotkey(hotkey))
-        self._update_apply_button()
         self._finish_recording(
-            # Translators: Status after recording succeeds. The shortcut is not
-            # active until Apply or OK saves it. {shortcut} is such as Ctrl+Alt+T.
-            _(
-                "Shortcut {shortcut} recorded. Choose Apply or OK to activate " "it."
-            ).format(shortcut=format_hotkey(hotkey))
+            # Translators: Status after recording a shortcut such as Ctrl+Alt+T.
+            _("Shortcut {shortcut} recorded. Choose OK to activate it.").format(
+                shortcut=format_hotkey(hotkey)
+            )
         )
-
-    def _handle_hotkey_display_navigation(self, event: wx.KeyEvent) -> bool:
-        """Provide explicit Tab navigation while the display captures keys."""
-        if event.GetKeyCode() != wx.WXK_TAB:
-            return False
-
-        focused_window = wx.Window.FindFocus()
-        keyboard_page_selected = self.notebook.GetCurrentPage() is self.hotkey_page
-        if (
-            keyboard_page_selected
-            and focused_window is self.notebook
-            and not event.ShiftDown()
-        ):
-            self.hotkey_display.SetFocus()
-            return True
-        if focused_window is self.record_button and event.ShiftDown():
-            self.hotkey_display.SetFocus()
-            return True
-        if focused_window is self.hotkey_display:
-            if event.ShiftDown():
-                self.notebook.SetFocus()
-            else:
-                self.record_button.SetFocus()
-            return True
-        return False
 
     def _use_default(self, event: wx.CommandEvent):
-        """Reset the pending hotkey to the application default."""
+        """Retry registration even if the default is already configured."""
         self._cancel_recording()
-        self._draft_settings = dataclasses.replace(
-            self._draft_settings, toggle_window_hotkey=DEFAULT_TOGGLE_HOTKEY
-        )
+        self._hotkey = DEFAULT_TOGGLE_HOTKEY
         self._force_hotkey_apply = True
-        self.hotkey_display.SetValue(
-            format_hotkey(self._draft_settings.toggle_window_hotkey)
-        )
-        self._update_apply_button()
+        self.hotkey_display.SetValue(format_hotkey(self._hotkey))
         self.recording_status.SetLabel(
-            # Translators: Status after selecting btText's default shortcut; it
-            # is only activated when Apply or OK saves the setting.
-            _("Default shortcut selected. Choose Apply or OK to activate it.")
+            # Translators: Status after selecting btText's default shortcut.
+            _("Default shortcut selected. Choose OK to activate it.")
         )
 
-    def _apply(self) -> bool:
-        """Apply all pending settings through the main-frame callback."""
+    def _read_settings(self) -> AppSettings:
+        """Collect all pages into a single immutable snapshot."""
+        return dataclasses.replace(
+            self._settings,
+            language=self._language_values[self.language_choice.GetSelection()],
+            appearance=APPEARANCES[self.appearance_choice.GetSelection()],
+            include_copied_text_in_clipboard_history=(
+                self.clipboard_history_checkbox.GetValue()
+            ),
+            allow_copied_text_cloud_upload=self.cloud_clipboard_checkbox.GetValue(),
+            hotstrings_enabled=self.hotstrings_checkbox.GetValue(),
+            preserve_hotstring_boundary=(
+                self.preserve_hotstring_boundary_checkbox.GetValue()
+            ),
+            notify_hotstring_expansion=(
+                self.notify_hotstring_expansion_checkbox.GetValue()
+            ),
+            play_hotstring_sound=self.play_hotstring_sound_checkbox.GetValue(),
+            toggle_window_hotkey=self._hotkey,
+        )
+
+    def _on_ok(self, event: wx.CommandEvent) -> None:
+        """Only let wx close the editor after a successful save."""
         self._cancel_recording()
-        if (
-            not self._force_hotkey_apply
-            and self._draft_settings == self._current_settings
-        ):
-            return True
-        if not self._apply_settings(self._draft_settings):
-            return False
-        self._current_settings = self._draft_settings
-        self._force_hotkey_apply = False
-        self.apply_button.Enable(False)
-        # Translators: Status confirming that all pending application settings
-        # were saved and activated where possible.
-        self.recording_status.SetLabel(_("The settings have been applied."))
-        return True
-
-    def _on_apply(self, event: wx.CommandEvent):
-        """Apply settings without closing the dialog."""
-        self._apply()
-
-    def _on_ok(self, event: wx.CommandEvent):
-        """Apply settings and close only when the change succeeds."""
-        if self._apply():
-            self.EndModal(wx.ID_OK)
-
-    def Destroy(self):
-        """Resume the global hotkey before destroying the dialog."""
-        self._cancel_recording()
-        return super().Destroy()
+        draft = self._read_settings()
+        if self._force_hotkey_apply or draft != self._settings:
+            if not self._controller.apply(draft, parent=self.dialog):
+                return
+        event.Skip()
