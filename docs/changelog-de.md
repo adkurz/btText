@@ -1,5 +1,9 @@
 # Änderungsprotokoll für btText
 
+## [Unveröffentlicht] 
+
+- Verbessert: Der Einstellungsdialog ist jetzt nativ und bietet eine verbesserte Barrierefreiheit.
+
 ## [v1.3.3] 21.12.2026
 
 - Geändert: btText verwendet wieder Inno Setup. Beim Update bleiben der bisherige Installationsordner sowie die Einstellungen für Autostart und Desktop-Verknüpfung erhalten.

@@ -268,8 +268,6 @@ btText only monitors the keyboard if "Enable hotstrings" is activated in the set
 
 ## Settings
 
-Choose **OK** to save changes on all tabs or **Cancel** to discard them. If saving fails, the window stays open and keeps your changes.
-
 ### General (Allgemein)
 
 - **Language** (Sprache): Changes the user interface language. The change only takes effect after restarting the program.

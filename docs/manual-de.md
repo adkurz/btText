@@ -269,8 +269,6 @@ btText überwacht die Tastatur nur, wenn Hotstrings in den Einstellungen aktivie
 
 ## Einstellungen
 
-Mit dem Schalter **OK** speichern Sie die Änderungen auf allen Registerkarten. Mit **Abbrechen** verwerfen Sie die Änderungen. Wenn das Speichern fehlschlägt, bleibt das Fenster geöffnet und Ihre Eingaben bleiben erhalten.
-
 ### Allgemein
 
 - **Sprache**: Ändert die Sprache der Benutzeroberfläche. Die Änderung wird erst nach einem Neustart des Programms wirksam.

@@ -1,5 +1,9 @@
 # Changelog for btText
 
+## [Unreleased] 
+
+- Improved: The settings dialog is now native and offers improved accessibility.
+
 ## [v1.3.3] 2026-12-21
 
 - Changed: btText uses Inno Setup again. Updates keep your installation folder and your choices for starting btText at sign-in and creating a desktop shortcut.
